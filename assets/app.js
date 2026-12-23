@@ -445,7 +445,7 @@ async function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
   delete DRF[ty];drSave();applyData(o);toast(o.dup?tr('الفاتورة محفوظة من المحاولة الأولى، راجع أصنافها','Already saved on the first try, check its items'):tr('تم تسجيل الفاتورة ','Invoice saved ')+docNo(o.id));go('doc',{doc:o.id})}
  catch(e){if(document.getElementById('ivS')){ivPaint();document.getElementById('fErr').textContent=apiMsg(e)}else toast(apiMsg(e))}}
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return '—';const isIn=d.t==='in',R=(a,b)=>b?`<div><span>${a}</span><b>${b}</b></div>`:'';
- return `<div class="docbtns ivtop"><button type="button" class="back" data-nav="moves" aria-label="${tr('رجوع للحركات','Back to movements')}" title="${tr('رجوع للحركات','Back to movements')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span></span>${!d.x&&mayDo(d.t)?`<button type="button" class="btn sec ivcx" data-ivcancel="${esc(d.id)}">${tr('إلغاء الفاتورة','Cancel invoice')}</button>`:''}${mayDo(d.t)?`<button type="button" class="btn sec" data-form="${d.t}">${tr('فاتورة جديدة','New invoice')}</button>`:''}<button type="button" class="btn" id="btnPrint">${PRI} ${t('print')}</button></div>
+ return `<div class="docbtns ivtop"><button type="button" class="back" data-nav="moves" aria-label="${tr('رجوع للحركات','Back to movements')}" title="${tr('رجوع للحركات','Back to movements')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span></span>${!d.x&&mayDo(d.t)?`<button type="button" class="btn sec ivcx" data-ivcancel="${esc(d.id)}">${tr('إلغاء الفاتورة','Cancel invoice')}</button>`:''}${mayDo(d.t)?`<button type="button" class="btn sec" data-form="${d.t}">${tr('فاتورة جديدة','New invoice')}</button>`:''}<button type="button" class="btn" id="btnPrintInv">${PRI} ${t('print')}</button></div>
  <div class="card inv ${d.x?'cx':''}"><header><div><h1>${isIn?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1><b class="ino" dir="ltr">${esc(docNo(d.id))}</b></div><img src="assets/logo-full.png" alt="Mateen"></header>
  ${d.x?`<div class="icx"><b>${tr('ملغاة','CANCELLED')}</b><span>${esc(byName(d.x.by))} · <bdi dir="ltr">${fmtD(d.x.date)} · ${esc(fmtT(d.x.tm))}</bdi>${d.x.why?' · '+esc(d.x.why):''}</span></div>`:''}
  <div class="imeta">${R(t('dateL'),`<bdi dir="ltr">${fmtD(d.date)} · ${esc(fmtT(d.tm))}</bdi>`)}${R(isIn?tr('استلمها','Received by'):tr('صرفها','Issued by'),esc(byName(d.by)))}${R(isIn?t('supplier'):t('beneficiary'),esc(d.party))}${R(isIn?tr('رقم فاتورة المورد','Supplier invoice no.'):tr('المستلم','Received by'),esc(d.ref))}</div>
@@ -828,6 +828,7 @@ document.addEventListener('click',e=>{
  const dc=e.target.closest('[data-doc]');if(dc){go('doc',{doc:dc.dataset.doc});return}
  const itr=e.target.closest('[data-item]');if(itr){go('item',{item:itr.dataset.item});return}
  const xb=e.target.closest('#btnXls');if(xb){downloadXls(xb);return}
+ if(e.target.closest('#btnPrintInv')){printInvoice();return}
  if(e.target.closest('#btnPrint')){const dc=document.querySelector('#main');popPrint('<div id="app"><div style="max-width:720px;margin:0 auto">'+(dc?snapHTML(dc):'')+'</div></div>','.tshell,.bnav,.docbtns,#labels{display:none!important}body{background:#fff;padding:20px}','print-doc');return}
  const sk=e.target.closest('[data-stk]');if(sk){printLabels(sk.dataset.stk);return}
  if(e.target.closest('#btnLabels,[data-labels]')){printLabels();return}
@@ -923,6 +924,49 @@ function popPrint(body,extraCss,bodyCls){
   const p=()=>setTimeout(()=>{try{w.print()}catch(e){}},350);
   Promise.race([d.fonts?d.fonts.ready:0,new Promise(k=>setTimeout(k,2500))]).then(p,p)})();
 }
+/* فاتورة 100×150 ملم بالطول لطابعة الملصقات (Zebra GK420t): أسود فقط، وتنقسم على أكثر من ملصق لو كثرت الأصناف */
+const INV_CSS=`.zi,.zi *{box-sizing:border-box;margin:0;padding:0}
+.zi{width:100mm;height:150mm;position:relative;overflow:hidden;background:#fff;color:#000;font-family:'Alexandria',Arial,sans-serif;font-size:3.3mm;line-height:1.35;padding:4mm 5mm 3mm;display:flex;flex-direction:column}
+.zi b{font-weight:700}
+.zi .zh{display:flex;align-items:center;justify-content:space-between;gap:4mm;padding-bottom:2.6mm;border-bottom:.7mm solid #000}
+.zi .zh img{height:14mm;width:auto;display:block}
+.zi .zh div{min-width:0}.zi .zh span{display:block;font-size:4.2mm;font-weight:700}.zi .zh b{display:block;font-size:7mm;line-height:1.15;font-weight:800;white-space:nowrap}
+.zi .zx{margin-top:2.4mm;border:.7mm solid #000;padding:1.4mm 2.4mm;font-weight:600}.zi .zx b{font-size:4.6mm;font-weight:800;margin-inline-end:2mm}
+.zi .zm{display:grid;grid-template-columns:1fr 1fr;gap:1.2mm 4mm;padding:2mm 0 1.6mm}.zi .zm span{display:block;font-size:2.8mm;font-weight:500}.zi .zm b{display:block;font-size:3.5mm;overflow-wrap:anywhere}
+.zi .zt{flex:1;min-height:0;overflow:hidden;padding-top:1mm}
+.zi .zr{display:grid;grid-template-columns:5mm 1fr 10mm 25mm;gap:2mm;align-items:center;padding:1mm 0;border-bottom:.25mm solid #000}
+.zi .zr.hd{border-block:.5mm solid #000;font-weight:700;font-size:3mm;padding:1.2mm 0}
+.zi .zr>:nth-child(3){text-align:center;font-weight:700}.zi .zr>:nth-child(4){text-align:end}.zi .zr>:nth-child(4) b{font-size:4.6mm;font-weight:800}
+.zi .zr .n b{display:block;font-size:3.5mm;line-height:1.25;overflow-wrap:anywhere}.zi .zr .n bdi{display:block;font-size:2.8mm;font-weight:600}
+.zi .zf{padding-top:2mm}.zi .zf .tt{display:flex;justify-content:space-between;font-weight:700;font-size:3.8mm}
+.zi .zf p{margin-top:1.2mm;font-size:3.1mm;overflow-wrap:anywhere}
+.zi .zs{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:2.6mm;font-weight:600;font-size:3.1mm}.zi .zs i{display:block;height:10mm;border-bottom:.4mm solid #000}
+.zi .zp{padding-top:1.6mm;text-align:center;font-size:2.7mm;font-weight:600}`;
+const INV_PAGE=`@page{size:100mm 150mm;margin:0}
+html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}
+.zi,.zi *{visibility:visible!important}
+.zi{break-after:page;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.zi:last-child{break-after:auto}
+`;
+function invoicePages(d){const isIn=d.t==='in',R=(a,b)=>b?`<div><span>${a}</span><b>${b}</b></div>`:'';
+ const head=`<div class="zh"><div><span>${isIn?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</span><b dir="ltr">${esc(docNo(d.id))}</b></div><img src="${INV_LOGO}" alt=""></div>${d.x?`<div class="zx"><b>${tr('ملغاة','CANCELLED')}</b>${esc(byName(d.x.by))} · <bdi dir="ltr">${fmtD(d.x.date)} · ${esc(fmtT(d.x.tm))}</bdi>${d.x.why?'<br>'+esc(d.x.why):''}</div>`:''}`;
+ const meta=`<div class="zm">${R(t('dateL'),`<bdi dir="ltr">${fmtD(d.date)}</bdi>`)}${R(tr('الوقت','Time'),`<bdi dir="ltr">${esc(fmtT(d.tm))}</bdi>`)}${R(isIn?t('supplier'):t('beneficiary'),esc(d.party))}${R(isIn?tr('استلمها','Received by'):tr('صرفها','Issued by'),esc(byName(d.by)))}${R(isIn?tr('رقم فاتورة المورد','Supplier invoice no.'):tr('المستلم','Received by'),esc(d.ref))}</div>`;
+ const hd=`<div class="zr hd"><span>#</span><span>${t('item')}</span><span>${t('rack')}</span><span>${t('qty')}</span></div>`;
+ const rows=d.lines.map((m,n)=>{const it=BY_CODE[m.code];return `<div class="zr"><span>${n+1}</span><div class="n"><b>${it?esc(iName(it)):esc(m.code)}</b><bdi dir="ltr" style="text-align:${L==='ar'?'right':'left'}">MTN-${esc(m.code)}</bdi></div><bdi>${esc(m.shelf)}</bdi><span><b>${num(m.qty)}</b> ${it&&it.u&&it.u!=='—'?esc(iUnit(it.u)):''}</span></div>`});
+ const foot=`<div class="tt"><span>${tr('عدد الأصناف','Items')}</span><span>${d.lines.length}</span></div>${d.note?`<p><b>${tr('ملاحظات:','Notes:')}</b> ${esc(d.note)}</p>`:''}<div class="zs"><div>${isIn?tr('مسؤول الوارد','Receiving officer'):tr('مسؤول الصرف','Issuing officer')}<i></i></div><div>${isIn?tr('مندوب المورد','Supplier representative'):tr('المستلم','Receiver')}<i></i></div></div>`;
+ /* نقيس الأسطر داخل مقاس الملصق الحقيقي */
+ const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden';box.innerHTML='<style>'+INV_CSS+'</style>';document.body.appendChild(box);
+ const mk=first=>{const p=document.createElement('div');p.className='zi';p.innerHTML=head+(first?meta:'')+`<div class="zt">${hd}</div><div class="zf"></div><div class="zp">&nbsp;</div>`;box.appendChild(p);return p};
+ const over=p=>{const z=p.querySelector('.zt'),l=z.lastElementChild;return l.getBoundingClientRect().bottom>z.getBoundingClientRect().bottom+.5};
+ let p=mk(true);
+ rows.forEach(r=>{p.querySelector('.zt').insertAdjacentHTML('beforeend',r);if(over(p)&&p.querySelectorAll('.zr').length>2){const l=p.querySelector('.zt').lastElementChild;p=mk(false);p.querySelector('.zt').appendChild(l)}});
+ p.querySelector('.zf').innerHTML=foot;
+ if(over(p)&&p.querySelectorAll('.zr').length>2){const q=p;p=mk(false);do{p.querySelector('.hd').after(q.querySelector('.zt').lastElementChild)}while(p.querySelectorAll('.zr').length<2);q.querySelector('.zf').innerHTML='';p.querySelector('.zf').innerHTML=foot}
+ const ps=[...box.querySelectorAll('.zi')];ps.forEach((e,i)=>{const z=e.querySelector('.zp');if(ps.length>1)z.innerHTML=`${tr('صفحة','Page')} <bdi dir="ltr">${i+1} / ${ps.length}</bdi>`;else z.remove()});
+ return box}
+let INV_LOGO='assets/logo-full-black.png';
+(()=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);INV_LOGO=c.toDataURL('image/png')}catch(e){}};i.src=INV_LOGO})();
+function printInvoice(){const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return;
+ const box=invoicePages(d),h=snapHTML(box);box.remove();popPrint(h,INV_PAGE,'print-inv')}
 /* ستيكر 100×50 ملم: ستيكر واحد في كل صفحة */
 const STK_CSS=`@page{size:100mm 50mm;margin:0}
 html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}
