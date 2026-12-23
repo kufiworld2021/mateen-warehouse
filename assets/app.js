@@ -112,6 +112,8 @@ const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMont
 const nowHM=()=>{const d=new Date();return pad2(d.getHours())+':'+pad2(d.getMinutes())};
 const fmtD=iso=>{const p=String(iso).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso};
 const todayDMY=()=>fmtD(todayISO());
+const fmtT=s=>{const p=String(s||'').match(/^(\d{1,2}):(\d{2})/);return p?pad2(p[1]%12||12)+':'+p[2]+(p[1]<12?'\u00a0AM':'\u00a0PM'):String(s||'')};
+setInterval(()=>document.querySelectorAll('[data-now]').forEach(e=>{const v=fmtT(nowHM());if(e.textContent!==v)e.textContent=v}),5000);
 const balTxt=it=>{const b=balance(it.c);return counted(it)?(num(b)+(it.u&&it.u!=='—'?' '+iUnit(it.u):'')):t('uncounted')};
 const toast=m=>{const e=document.getElementById('toast');if(!e)return;e.textContent=m;e.classList.add('show');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('show'),1800)};
 const qrCell=c=>`<span class="qrbox" data-qr="MTN-${esc(c)}"></span>`;
@@ -122,7 +124,7 @@ const navOf=p=>p==='home'?'home':(p==='stock'||p==='item'?'stock':(p==='report'?
 
 function movesTable(rows){
  return rows.length?`<div class="tw"><table><thead><tr><th>${t('docNo')}</th><th>${t('time')}</th><th>${t('typeL')}</th><th>${t('item')}</th><th>${t('party')}</th><th>${t('qty')}</th></tr></thead><tbody>
- ${rows.map(m=>{const it=BY_CODE[m.code];return `<tr class="clk ${m.x?'mx':''}" data-doc="${esc(m.id)}"><td><span class="code">${esc(docNo(m.id))}</span></td><td><span class="code">${fmtD(m.date)} · ${m.tm}</span></td><td>${m.x?`<span class="pill cxl">${tr('ملغاة','Cancelled')}</span>`:pillFor(m.t)}</td><td>${it?esc(iName(it)):esc(m.code)}${m.n>1?` <span class="mor">+${m.n-1}</span>`:''}</td><td class="muted">${esc(m.party)}${m.by?` <span class="mby">· ${esc(byName(m.by))}</span>`:''}</td><td><b class="num">${m.n>1?cntItems(m.n):num(m.qty)}</b></td></tr>`}).join('')}
+ ${rows.map(m=>{const it=BY_CODE[m.code];return `<tr class="clk ${m.x?'mx':''}" data-doc="${esc(m.id)}"><td><span class="code">${esc(docNo(m.id))}</span></td><td><span class="code"><bdi dir="ltr">${fmtD(m.date)} · ${fmtT(m.tm)}</bdi></span></td><td>${m.x?`<span class="pill cxl">${tr('ملغاة','Cancelled')}</span>`:pillFor(m.t)}</td><td>${it?esc(iName(it)):esc(m.code)}${m.n>1?` <span class="mor">+${m.n-1}</span>`:''}</td><td class="muted">${esc(m.party)}${m.by?` <span class="mby">· ${esc(byName(m.by))}</span>`:''}</td><td><b class="num">${m.n>1?cntItems(m.n):num(m.qty)}</b></td></tr>`}).join('')}
  </tbody></table></div>`:`<div class="muted" style="text-align:center;padding:26px;font-weight:600">${t('noMoves')}</div>`;
 }
 
@@ -408,7 +410,7 @@ function ivLines(){const ty=S.ft,d=dr(ty);
  :`<div class="ive"><b>${tr('الفاتورة فاضية','The invoice is empty')}</b><span>${tr('ابحث عن الصنف فوق أو امسح باركوده، وضيف قد ما تبي أصناف.','Search above or scan a barcode, and add as many items as you need.')}</span></div>`}
 function ivSum(){const ty=S.ft,d=dr(ty),R=(a,b)=>`<div class="row"><span class="muted">${a}</span><b>${b}</b></div>`;
  return `<div class="ivno ${ty}"><span>${ty==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</span><b dir="ltr">${docNo(nextId(ty))}</b></div>
- ${R(tr('المسؤول','By'),esc(byName(ME)))}${R(t('dateL'),`<span class="num">${todayDMY()}</span>`)}${R(ty==='in'?t('supplier'):t('beneficiary'),esc(d.party.trim())||'—')}${R(tr('عدد الأصناف','Items'),d.lines.length)}
+ ${R(tr('المسؤول','By'),esc(byName(ME)))}${R(t('dateL'),`<span class="num">${todayDMY()}</span>`)}${R(tr('الوقت','Time'),`<bdi class="num" dir="ltr" data-now>${fmtT(nowHM())}</bdi>`)}${R(ty==='in'?t('supplier'):t('beneficiary'),esc(d.party.trim())||'—')}${R(tr('عدد الأصناف','Items'),d.lines.length)}
  <div class="ferr" id="fErr" role="alert"></div>
  <button type="button" class="btn block" data-ivok>${tr('تأكيد الفاتورة','Confirm invoice')}</button>
  ${d.lines.length||d.party||d.ref||d.note?`<button type="button" class="btn sec block" data-ivclr>${tr('تفريغ الفاتورة','Clear')}</button>`:''}`}
@@ -445,8 +447,8 @@ async function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return '—';const isIn=d.t==='in',R=(a,b)=>b?`<div><span>${a}</span><b>${b}</b></div>`:'';
  return `<div class="docbtns ivtop"><button type="button" class="back" data-nav="moves" aria-label="${tr('رجوع للحركات','Back to movements')}" title="${tr('رجوع للحركات','Back to movements')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span></span>${!d.x&&mayDo(d.t)?`<button type="button" class="btn sec ivcx" data-ivcancel="${esc(d.id)}">${tr('إلغاء الفاتورة','Cancel invoice')}</button>`:''}${mayDo(d.t)?`<button type="button" class="btn sec" data-form="${d.t}">${tr('فاتورة جديدة','New invoice')}</button>`:''}<button type="button" class="btn" id="btnPrint">${PRI} ${t('print')}</button></div>
  <div class="card inv ${d.x?'cx':''}"><header><div><h1>${isIn?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1><b class="ino" dir="ltr">${esc(docNo(d.id))}</b></div><img src="assets/logo-full.png" alt="Mateen"></header>
- ${d.x?`<div class="icx"><b>${tr('ملغاة','CANCELLED')}</b><span>${esc(byName(d.x.by))} · <bdi>${fmtD(d.x.date)} ${esc(d.x.tm)}</bdi>${d.x.why?' · '+esc(d.x.why):''}</span></div>`:''}
- <div class="imeta">${R(t('dateL'),`<bdi>${fmtD(d.date)} · ${esc(d.tm)}</bdi>`)}${R(isIn?tr('استلمها','Received by'):tr('صرفها','Issued by'),esc(byName(d.by)))}${R(isIn?t('supplier'):t('beneficiary'),esc(d.party))}${R(isIn?tr('رقم فاتورة المورد','Supplier invoice no.'):tr('المستلم','Received by'),esc(d.ref))}</div>
+ ${d.x?`<div class="icx"><b>${tr('ملغاة','CANCELLED')}</b><span>${esc(byName(d.x.by))} · <bdi dir="ltr">${fmtD(d.x.date)} · ${esc(fmtT(d.x.tm))}</bdi>${d.x.why?' · '+esc(d.x.why):''}</span></div>`:''}
+ <div class="imeta">${R(t('dateL'),`<bdi dir="ltr">${fmtD(d.date)} · ${esc(fmtT(d.tm))}</bdi>`)}${R(isIn?tr('استلمها','Received by'):tr('صرفها','Issued by'),esc(byName(d.by)))}${R(isIn?t('supplier'):t('beneficiary'),esc(d.party))}${R(isIn?tr('رقم فاتورة المورد','Supplier invoice no.'):tr('المستلم','Received by'),esc(d.ref))}</div>
  <table class="itb"><thead><tr><th>#</th><th>${t('item')}</th><th>${t('rack')}</th><th>${t('qty')}</th></tr></thead><tbody>${d.lines.map((m,n)=>{const it=BY_CODE[m.code];return `<tr><td>${n+1}</td><td><b>${it?esc(iName(it)):esc(m.code)}</b><em dir="ltr">MTN-${esc(m.code)}</em></td><td><bdi>${esc(m.shelf)}</bdi></td><td><b>${num(m.qty)}</b> ${it&&it.u&&it.u!=='—'?esc(iUnit(it.u)):''}</td></tr>`}).join('')}</tbody></table>
  <div class="itot"><span>${tr('عدد الأصناف','Items')}</span><b>${d.lines.length}</b></div>${d.note?`<p class="inote"><b>${tr('ملاحظات:','Notes:')}</b> ${esc(d.note)}</p>`:''}
  <div class="isg"><div><span>${isIn?tr('مسؤول الوارد','Receiving officer'):tr('مسؤول الصرف','Issuing officer')}</span><i></i></div><div><span>${isIn?tr('مندوب المورد','Supplier representative'):tr('المستلم','Receiver')}</span><i></i></div></div></div>`};
