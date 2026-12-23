@@ -1,0 +1,204 @@
+/**
+ * مستودع متين: الربط بين التطبيق والشيت الخاص.
+ * ينلصق داخل Apps Script المرتبط بالشيت. ما فيه رموز ولا أسرار: الرموز تنحفظ مشفّرة في إعدادات السكربت.
+ */
+var TAB = { items: 'الأصناف', moves: 'الحركات' };
+var ITEM_COLS = 8;   // الكود، الاسم بالعربي، الاسم بالإنجليزي، التصنيف، الرف، الوحدة، رصيد البداية، السعر
+var MOVE_COLS = 17;  // آخر عمود رقم الطلب، يمنع تكرار الفاتورة لو انقطع النت
+var USERS = { radwan: { can: ['in', 'out'] }, nawas: { can: ['in', 'out'] }, ammar: { can: ['out'] } };
+var NAMES = { radwan: 'رضوان الرشيد', nawas: 'نواس الأميري', ammar: 'عمار أبو الخير' };
+var TOKEN_DAYS = 30, MAX_FAILS = 8, LOCK_MIN = 15, TZ = 'Asia/Riyadh';
+
+function doGet() { return out_({ ok: true, app: 'mateen-warehouse' }); }
+
+function doPost(e) {
+  var r;
+  try { r = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, err: 'bad_request' }); }
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(25000); } catch (x) { return out_({ ok: false, err: 'busy' }); }
+  try { return out_(route_(r)); }
+  catch (x) { return out_(x && x.code ? { ok: false, err: x.code, info: x.info || '' } : { ok: false, err: 'server' }); }
+  finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+function route_(r) {
+  if (r.a === 'login') return login_(String(r.pin || ''));
+  var u = auth_(r.token);
+  switch (r.a) {
+    case 'sync': return all_(u);
+    case 'invoice': return invoice_(u, r);
+    case 'cancel': return cancel_(u, r);
+    case 'item': return item_(u, r);
+    case 'price': return price_(u, r);
+    case 'logout': props_().deleteProperty('t_' + sha_(r.token)); return { ok: true };
+  }
+  fail_('bad_request');
+}
+
+/* ===== الدخول ===== */
+function login_(pin) {
+  var p = props_(), now = Date.now(), f = JSON.parse(p.getProperty('fails') || '{"n":0,"t":0}');
+  if (now - f.t > LOCK_MIN * 60000) f = { n: 0, t: now };
+  if (f.n >= MAX_FAILS) fail_('locked', Math.ceil((LOCK_MIN * 60000 - (now - f.t)) / 60000));
+  var user = null;
+  if (/^\d{6}$/.test(pin)) for (var k in USERS) if (p.getProperty('pin_' + k) === pinHash_(pin)) user = k;
+  if (!user) { f.n++; if (!f.t) f.t = now; p.setProperty('fails', JSON.stringify(f)); fail_('wrong_pin'); }
+  p.deleteProperty('fails');
+  var all = p.getProperties();
+  for (var key in all) if (key.indexOf('t_') === 0 && JSON.parse(all[key]).x < now) p.deleteProperty(key);
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  p.setProperty('t_' + sha_(token), JSON.stringify({ u: user, x: now + TOKEN_DAYS * 86400000 }));
+  var o = all_(user); o.token = token; return o;
+}
+function auth_(token) {
+  var v = token && props_().getProperty('t_' + sha_(String(token)));
+  if (!v) fail_('login');
+  v = JSON.parse(v);
+  if (v.x < Date.now() || !USERS[v.u]) fail_('login');
+  return v.u;
+}
+function can_(u, t) { if ((t !== 'in' && t !== 'out') || USERS[u].can.indexOf(t) < 0) fail_('not_allowed'); }
+
+/* ===== القراءة ===== */
+function rows_(tab, cols) {
+  var s = SpreadsheetApp.getActive().getSheetByName(tab), n = s.getLastRow() - 1;
+  return n > 0 ? s.getRange(2, 1, n, cols).getValues() : [];
+}
+function items_() {
+  return rows_(TAB.items, ITEM_COLS).filter(function (r) { return r[0]; }).map(function (r) {
+    return { c: String(r[0]), ar: String(r[1]), en: String(r[2]), k: String(r[3]), sh: String(r[4]) || '—', u: String(r[5]) || '—',
+      q: r[6] === '' ? null : Number(r[6]), p: r[7] === '' ? null : Number(r[7]) };
+  });
+}
+function moves_() {
+  return rows_(TAB.moves, MOVE_COLS).filter(function (r) { return r[0]; }).map(function (r) {
+    var m = { id: String(r[0]), t: r[1] === 'استلام' ? 'in' : 'out', date: iso_(r[2]), tm: String(r[3]), code: String(r[4]), shelf: String(r[6]),
+      qty: Number(r[7]), party: String(r[8]), ref: String(r[9]), note: String(r[10]), by: key_(r[11]), rid: String(r[16]) };
+    if (r[12]) m.x = { date: iso_(r[12]), tm: String(r[13]), why: String(r[14]), by: key_(r[15]) };
+    return m;
+  });
+}
+function all_(u) {
+  return { ok: true, user: u, items: items_(), moves: moves_().map(function (m) { delete m.rid; return m; }) };
+}
+function balance_(code, items, moves) {
+  var it = items.filter(function (i) { return i.c === code; })[0], b = it.q || 0;
+  moves.forEach(function (m) { if (m.code === code && !m.x) b += m.t === 'in' ? m.qty : -m.qty; });
+  return b;
+}
+
+/* ===== الفواتير ===== */
+function invoice_(u, r) {
+  can_(u, r.t);
+  var rid = String(r.rid || ''), party = txt_(r.party, 80), ref = txt_(r.ref, 60), note = txt_(r.note, 200), items = items_(), moves = moves_();
+  if (!/^[\w-]{8,60}$/.test(rid)) fail_('bad_request');
+  var dup = moves.filter(function (m) { return m.rid === rid; })[0];
+  if (dup) { var d = all_(u); d.id = dup.id; return d; }
+  if (!party) fail_('need_party');
+  var seen = {}, lines = (r.lines || []).map(function (l) {
+    var it = items.filter(function (i) { return i.c === l.c; })[0], q = Math.round(Number(l.q) * 100) / 100;
+    if (!it || seen[l.c]) fail_('bad_item', l.c);
+    seen[l.c] = 1;
+    if (!(q > 0 && q < 1e7)) fail_('bad_qty', l.c);
+    if (r.t === 'out' && q > balance_(l.c, items, moves) + 1e-9) fail_('over', l.c);
+    return { it: it, q: q };
+  });
+  if (!lines.length || lines.length > 200) fail_('empty');
+  var max = 0; moves.forEach(function (m) { if (m.t === r.t) max = Math.max(max, parseInt(m.id.split('-')[1], 10) || 0); });
+  var last = Number(props_().getProperty('last_' + r.t) || 0);          // لو انمسح سطر من الشيت ما يرجع نفس الرقم
+  max = Math.max(max, last) + 1; props_().setProperty('last_' + r.t, String(max));
+  var id = (r.t === 'in' ? 'IN-' : 'OUT-') + ('000' + max).slice(-Math.max(4, String(max).length));
+  var date = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), tm = Utilities.formatDate(new Date(), TZ, 'HH:mm');
+  var rows = lines.map(function (l) {
+    return [id, r.t === 'in' ? 'استلام' : 'صرف', date, tm, l.it.c, safe_(l.it.ar), l.it.sh, l.q, safe_(party), safe_(ref), safe_(note), NAMES[u], '', '', '', '', rid];
+  });
+  append_(TAB.moves, rows);
+  var o = all_(u); o.id = id; return o;
+}
+function cancel_(u, r) {
+  var why = txt_(r.why, 120), moves = moves_(), ls = moves.filter(function (m) { return m.id === r.id; });
+  if (!ls.length) fail_('not_found');
+  can_(u, ls[0].t);
+  if (!why) fail_('need_reason');
+  if (ls[0].x) return all_(u);
+  if (ls[0].t === 'in') { var items = items_(); ls.forEach(function (m) { if (balance_(m.code, items, moves) - m.qty < -1e-9) fail_('used', m.code); }); }
+  var s = SpreadsheetApp.getActive().getSheetByName(TAB.moves), raw = rows_(TAB.moves, 1);
+  var v = [Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), Utilities.formatDate(new Date(), TZ, 'HH:mm'), safe_(why), NAMES[u]];
+  raw.forEach(function (x, i) { if (String(x[0]) === r.id) s.getRange(i + 2, 13, 1, 4).setValues([v]); });
+  return all_(u);
+}
+
+/* ===== الأصناف والأسعار ===== */
+function item_(u, r) {
+  can_(u, 'in');
+  var ar = txt_(r.ar, 90), en = txt_(r.en, 90), items = items_(), k = String(r.k || ''), sh = String(r.sh || '—'), un = txt_(r.u, 20);
+  if (!ar || !en || !un) fail_('need_name');
+  var same = items.filter(function (i) { return i.k === k; })[0];
+  if (!same || !/^([A-Z][1-3]|—)$/.test(sh)) fail_('bad_request');
+  if (items.some(function (i) { return i.ar === ar; })) fail_('exists');
+  var pf = same.c.split('-')[0], max = 0;
+  items.forEach(function (i) { var a = i.c.split('-'); if (a[0] === pf) max = Math.max(max, parseInt(a[1], 10) || 0); });
+  var c = pf + '-' + ('00' + (max + 1)).slice(-3);
+  append_(TAB.items, [[c, safe_(ar), safe_(en), k, sh, safe_(un), 0, '']]);
+  var o = all_(u); o.code = c; return o;
+}
+function price_(u, r) {
+  can_(u, 'in');
+  var v = Math.round(Number(r.p) * 100) / 100, raw = rows_(TAB.items, 1), at = -1;
+  if (!(v >= 0 && v < 1e7)) fail_('bad_qty');
+  raw.forEach(function (x, i) { if (String(x[0]) === r.c) at = i; });
+  if (at < 0) fail_('bad_item');
+  SpreadsheetApp.getActive().getSheetByName(TAB.items).getRange(at + 2, 8).setValue(v);
+  return all_(u);
+}
+
+/* ===== قائمة الشيت: تعيين الرموز ===== */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('مستودع متين')
+    .addItem('تعيين رمز نواس', 'pinNawas').addItem('تعيين رمز عمار', 'pinAmmar').addItem('تعيين رمز رضوان', 'pinRadwan')
+    .addSeparator().addItem('إخراج كل الأجهزة', 'logoutAll').addToUi();
+}
+function pinNawas() { askPin_('nawas'); }
+function pinAmmar() { askPin_('ammar'); }
+function pinRadwan() { askPin_('radwan'); }
+function askPin_(u) {
+  var ui = SpreadsheetApp.getUi(), a = ui.prompt('رمز ' + NAMES[u], 'اكتب رمز جديد من 6 أرقام:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  ui.alert(setPin_(u, a.getResponseText().trim()));
+}
+function setPin_(u, pin) {
+  if (!/^\d{6}$/.test(pin)) return 'لازم 6 أرقام بالضبط.';
+  if (/^(\d)\1{5}$/.test(pin) || '01234567890'.indexOf(pin) >= 0 || '09876543210'.indexOf(pin) >= 0) return 'الرمز سهل، اختر غيره.';
+  var p = props_(), h = pinHash_(pin);
+  for (var k in USERS) if (k !== u && p.getProperty('pin_' + k) === h) return 'الرمز ما ينفع، اختر غيره.';
+  p.setProperty('pin_' + u, h); dropTokens_(u);
+  return 'تم حفظ رمز ' + NAMES[u] + '.';
+}
+function logoutAll() { dropTokens_(null); SpreadsheetApp.getUi().alert('تم إخراج كل الأجهزة.'); }
+function dropTokens_(u) {
+  var p = props_(), all = p.getProperties();
+  for (var k in all) if (k.indexOf('t_') === 0 && (!u || JSON.parse(all[k]).u === u)) p.deleteProperty(k);
+}
+
+/* ===== أدوات ===== */
+function props_() { return PropertiesService.getScriptProperties(); }
+function pinHash_(pin) {
+  var p = props_(), s = p.getProperty('pepper');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('pepper', s); }
+  return Utilities.base64Encode(Utilities.computeHmacSha256Signature(pin, s));
+}
+function sha_(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s)); }
+function txt_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); }
+function safe_(s) { return /^[=+\-@']/.test(s) ? "'" + s : s; }           // نص يبدأ بـ = ما يتحول معادلة
+function key_(n) { for (var k in NAMES) if (NAMES[k] === n) return k; return ''; }
+function iso_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  var a = String(v).split('/'); return a.length === 3 ? a[2] + '-' + a[1] + '-' + a[0] : String(v);
+}
+function append_(tab, rows) {
+  var s = SpreadsheetApp.getActive().getSheetByName(tab), at = s.getLastRow() + 1, need = at + rows.length - 1 - s.getMaxRows();
+  if (need > 0) s.insertRowsAfter(s.getMaxRows(), need + 50);
+  s.getRange(at, 1, rows.length, rows[0].length).setValues(rows);
+}
+function fail_(code, info) { throw { code: code, info: info }; }
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

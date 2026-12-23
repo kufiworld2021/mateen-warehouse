@@ -17,3 +17,5 @@
 - `assets/app.js` منطق التطبيق
 - `assets/data.js` قائمة الأصناف (بدون أرصدة)
 - `assets/app.css` و `assets/mobile.css` التصميم
+- `server/Code.gs` كود الربط مع الشيت الخاص (Apps Script)
+- `server/test/api.test.js` تجارب كود الربط: `node server/test/api.test.js`
