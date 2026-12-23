@@ -263,12 +263,44 @@ async function buildXls(ym){
    d.forEach(([k,q],j)=>[k,q].forEach((v,i)=>{const c=w2.getCell(j+2,c0+i);c.value=v;c.font={name:F,size:11,color:{argb:INK}};c.alignment=i?mid:start;c.border={bottom:line};if(i)c.numFmt='#,##0.##'}))});w2.getRow(1).height=24}
  return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
+/* ===== كل الأصناف كملف Excel ===== */
+async function buildStockXls(){
+ await xlLib();
+ const wb=new ExcelJS.Workbook(),ar=L==='ar',F='Arial',G='FF67793F',INK='FF2B2F1C',MUT='FF6B7357';
+ const start={vertical:'middle',horizontal:ar?'right':'left',readingOrder:ar?2:1,wrapText:true},mid={vertical:'middle',horizontal:'center'},line={style:'thin',color:{argb:'FFDDE2CB'}};
+ const ws=wb.addWorksheet(tr('الأصناف','Items'),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+ const cols=[['#',5],[t('codeL'),15],[tr('الصنف','Item (Arabic)'),40],[tr('الاسم بالإنجليزي','Item (English)'),36],[tr('التصنيف','Category'),24],[t('rack'),9],[tr('الوحدة','Unit'),14],[tr('رصيد البداية','Opening'),13],[tr('الوارد','Received'),11],[tr('المنصرف','Issued'),11],[tr('الرصيد الحالي','Balance'),14],[t('unitPrice'),16],[tr('القيمة (ر.س)','Value (SAR)'),15]];
+ ws.columns=cols.map(c=>({width:c[1]}));
+ const put=(a,v,f,al)=>{const c=ws.getCell(a);c.value=v;c.font=Object.assign({name:F,size:11,color:{argb:INK}},f);c.alignment=al||start;return c};
+ const n0=new Date(),H0=4,N=ITEMS.length,A=H0+1,Z=H0+N,un=tr('غير محسوب','Not counted');
+ ws.mergeCells('A1:G1');put('A1',tr('مستودع متين · دليل المخزون','Mateen Warehouse · Stock list'),{size:18,bold:true},Object.assign({},start,{wrapText:false}));ws.getRow(1).height=32;
+ ws.mergeCells('A2:G2');put('A2',N+' '+t('itemsN')+' · '+t('issuedAt')+': '+todayDMY()+' '+fmtT(nowHM()),{color:{argb:MUT}},Object.assign({},start,{wrapText:false}));
+ try{const b=await (await fetch('assets/logo-mark.png')).arrayBuffer();ws.addImage(wb.addImage({buffer:b,extension:'png'}),{tl:{col:12.3,row:.1},ext:{width:58,height:58}})}catch(e){}
+ cols.forEach((h,i)=>{const c=ws.getCell(H0,i+1);c.value=h[0];c.font={name:F,size:11,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:G}};c.alignment={vertical:'middle',horizontal:'center',wrapText:true}});ws.getRow(H0).height=30;
+ const io={};MOVES.forEach(m=>{if(m.x)return;const o=io[m.code]=io[m.code]||{in:0,out:0};o[m.t]+=m.qty});
+ let tv=0;const cat={};
+ ITEMS.forEach((i,k)=>{const R=A+k,o=io[i.c]||{in:0,out:0},cn=counted(i),b=cn?i.q+o.in-o.out:un,p=PRICES[i.c],val=cn&&p!==undefined?b*p:'';if(val!=='')tv+=val;
+  const g=cat[i.k]=cat[i.k]||{n:0,c:0,v:0};g.n++;if(cn)g.c++;if(val!=='')g.v+=val;
+  [k+1,'MTN-'+i.c,i.ar,i.en,iCat(i.k),i.sh||'—',i.u&&i.u!=='—'?iUnit(i.u):'—',cn?i.q:null,o.in,o.out,{formula:`IF(H${R}="","${un}",H${R}+I${R}-J${R})`,result:b},p===undefined?null:p,{formula:`IF(OR(H${R}="",L${R}=""),"",K${R}*L${R})`,result:val}].forEach((v,j)=>{const c=ws.getCell(R,j+1);c.value=v;
+   c.font={name:F,size:11,bold:j===10||j===2,color:{argb:j===10&&!cn?'FFB4532A':j===0?MUT:INK}};c.alignment=j===2||j===4?start:j===3?{vertical:'middle',horizontal:'left',readingOrder:1,wrapText:true}:mid;c.border={bottom:line};if(k%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6EC'}};
+   if(j>=7&&j<=10)c.numFmt='#,##0.##';if(j>=11)c.numFmt='#,##0.00'});ws.getRow(R).height=Math.max(i.ar.length/34,i.en.length/34)>1?32:21});
+ for(let j=8;j<=11;j++)for(let R=A;R<=Z;R++){const c=ws.getCell(R,j),v=c.value&&c.value.result!==undefined?c.value.result:c.value;if(typeof v==='number'&&Number.isInteger(v))c.numFmt='#,##0'}
+ const T=Z+1;ws.mergeCells(`A${T}:L${T}`);put('A'+T,tr('إجمالي قيمة الأصناف المسعّرة','Total value of priced items'),{bold:true});const tc=put('M'+T,{formula:`SUM(M${A}:M${Z})`,result:tv},{bold:true},mid);tc.numFmt='#,##0.00';['A','M'].forEach(q=>ws.getCell(q+T).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDFF0DB'}});ws.getRow(T).height=26;
+ ws.autoFilter={from:{row:H0,column:1},to:{row:Z,column:13}};ws.views=[{rightToLeft:ar,showGridLines:false,state:'frozen',xSplit:3,ySplit:H0}];ws.pageSetup.printTitlesRow=H0+':'+H0;
+ const w2=wb.addWorksheet(tr('ملخص التصنيفات','Categories'),{views:[{rightToLeft:ar,showGridLines:false,state:'frozen',ySplit:1}]}),sn="'"+ws.name+"'!",rg=q=>`${sn}$${q}$${A}:$${q}$${Z}`;w2.columns=[{width:32},{width:14},{width:14},{width:16},{width:18}];
+ [tr('التصنيف','Category'),tr('عدد الأصناف','Items'),tr('محسوب','Counted'),un,tr('القيمة (ر.س)','Value (SAR)')].forEach((v,i)=>{const c=w2.getCell(1,i+1);c.value=v;c.font={name:F,size:11,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:G}};c.alignment=mid});w2.getRow(1).height=26;
+ const ks=Object.keys(cat),e=ks.length+1,rw=(R,vs,bold)=>vs.forEach((v,i)=>{const c=w2.getCell(R,i+1);c.value=v;c.font={name:F,size:11,bold,color:{argb:INK}};c.alignment=i?mid:start;c.border={bottom:line};if(i)c.numFmt=i===4?'#,##0.00':'#,##0';if(bold)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDFF0DB'}}});
+ ks.forEach((k,j)=>{const R=j+2,g=cat[k];rw(R,[iCat(k),{formula:`COUNTIF(${rg('E')},A${R})`,result:g.n},{formula:`B${R}-D${R}`,result:g.c},{formula:`COUNTIFS(${rg('E')},A${R},${rg('K')},D$1)`,result:g.n-g.c},{formula:`SUMIF(${rg('E')},A${R},${rg('M')})`,result:g.v}]);w2.getRow(R).height=21});
+ const sm=f=>ks.reduce((a,k)=>a+f(cat[k]),0);rw(e+1,[tr('الإجمالي','Total'),...[['B',sm(g=>g.n)],['C',sm(g=>g.c)],['D',sm(g=>g.n-g.c)],['E',tv]].map(([q,r])=>({formula:`SUM(${q}2:${q}${e})`,result:r}))],true);w2.getRow(e+1).height=25;
+ return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const saveStockXls=btn=>downloadXls(btn,tr('أصناف مستودع متين ','Mateen warehouse items ')+todayDMY().replace(/\//g,'-')+'.xlsx',buildStockXls);
 function xlPrep(){xlLib().catch(()=>{});if(!DLP&&window.claude&&claude.use)DLP=claude.use('downloads').catch(()=>null)}
-async function downloadXls(btn){
+async function downloadXls(btn,fname,make){
  if(btn.disabled)return;btn.disabled=true;const sp=btn.querySelector('span'),o=sp.textContent;sp.textContent=tr('يجهّز…','Preparing…');
  const done=m=>{btn.disabled=false;sp.textContent=o;m&&toast(m)};
  try{
-  const ym=S.rm,name=tr('تقرير الصرف ','Issue report ')+ym.slice(5)+'-'+ym.slice(0,4)+'.xlsx',blob=await buildXls(ym);
+  const ym=S.rm,name=fname||tr('تقرير الصرف ','Issue report ')+ym.slice(5)+'-'+ym.slice(0,4)+'.xlsx',blob=await(make?make():buildXls(ym));
   if(window.claude&&claude.use){
    xlPrep();const d=await Promise.race([DLP,new Promise(k=>setTimeout(()=>k(null),8000))]);
    if(!d){done(tr('التنزيل غير متاح لهذا الحساب هنا','Download is not available for this account here'));return}
@@ -482,10 +514,11 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  if(q('[data-ivok]')){ivConfirm();return}
  if(b=q('[data-ivcancel]'))ivCancel(b.dataset.ivcancel)});
 V.stock=()=>{
+ if(S.tab==='items')setTimeout(xlPrep);
  const tabs=[['items','tabItems'],['cats','tabCats'],['shelves','tabShelves'],['labels','tabLabels'],['price','tabPrice']];
  return `
  <div class="ph"><div><h1 class="pt">${t('stockGuide')}</h1><p class="sub">${ITEMS.length} ${t('itemsN')}</p></div>
- ${S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div>
+ <div class="phb">${S.tab==='items'?`<button class="btn sec xl" id="btnXlsAll" aria-label="${tr('تنزيل الأصناف Excel','Download items as Excel')}"><img src="assets/excel-icon.png" alt="" width="25" height="24"> <span>${tr('تنزيل الأصناف Excel','Download items as Excel')}</span></button>`:''}${S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div></div>
  <div class="seg">${tabs.map(([v,k])=>`<button data-tab="${v}" class="${S.tab===v?'on':''}">${t(k)}</button>`).join('')}</div>
  ${S.tab==='items'?stItems():S.tab==='shelves'?stShelves():S.tab==='cats'?stCats():S.tab==='labels'?stLabels():stPrice()}`;
 };
@@ -828,6 +861,7 @@ document.addEventListener('click',e=>{
  const dc=e.target.closest('[data-doc]');if(dc){go('doc',{doc:dc.dataset.doc});return}
  const itr=e.target.closest('[data-item]');if(itr){go('item',{item:itr.dataset.item});return}
  const xb=e.target.closest('#btnXls');if(xb){downloadXls(xb);return}
+ const xs=e.target.closest('#btnXlsAll');if(xs){saveStockXls(xs);return}
  if(e.target.closest('#btnPrintInv')){printInvoice();return}
  if(e.target.closest('#btnPrint')){const dc=document.querySelector('#main');popPrint('<div id="app"><div style="max-width:720px;margin:0 auto">'+(dc?snapHTML(dc):'')+'</div></div>','.tshell,.bnav,.docbtns,#labels{display:none!important}body{background:#fff;padding:20px}','print-doc');return}
  const sk=e.target.closest('[data-stk]');if(sk){printLabels(sk.dataset.stk);return}
