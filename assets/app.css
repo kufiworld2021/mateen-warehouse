@@ -567,3 +567,9 @@ button.snm{width:100%;border-radius:14px;padding:10px 4px 8px}button.snm:hover{b
 @media(max-width:900px){.ivw{display:flex;flex-direction:column;align-items:stretch;gap:12px}.ivm{gap:12px}.ivs{position:static}.ivl{display:grid;grid-template-columns:28px minmax(0,1fr) 42px;gap:8px 10px}.ivi{grid-area:1/2}.ivn{grid-area:1/1}.ivx{grid-area:1/3}.ivq{grid-area:2/1/3/4;grid-template-columns:54px 1fr 54px auto;align-items:center}.ivq button,.ivq input{height:50px}.ivq input{font-size:19px!important}.ivq small{grid-column:auto;padding-inline:4px}
 .inv{padding:20px 16px}.inv header img{height:44px}.inv h1{font-size:20px}.itb th,.itb td{padding:9px 6px;font-size:13px}.itb th:first-child,.itb td:first-child{width:26px}.isg{gap:18px}.imeta{gap:10px 14px}.ivtop .btn{flex:1;justify-content:center;font-size:13px;padding-inline:8px}.ivtop>span{display:none}.ivmd .form{grid-template-columns:1fr 1fr}.ivr{max-height:46dvh}}
 .ivf .srch{flex:1 1 0!important;min-width:0!important}.ivf .srch input{min-width:0}.toast{white-space:nowrap}
+
+/* رمز 6 أرقام */
+.pins{gap:8px}.pins i{width:44px;height:56px;border-radius:14px;font-size:24px}.uact{flex-wrap:wrap}.uact [data-chpin]{flex:1 1 100%}
+#userPop .uact{display:flex!important;flex-wrap:wrap;gap:9px}#userPop .uact button{flex:1 1 40%;min-width:0;white-space:nowrap}#userPop .uact [data-chpin]{flex:1 1 100%;order:-1;background:#EEF1E1!important;color:#3F4C24!important}
+@media(min-width:901px){#userPop .uact [data-act]{display:none}#userPop .uact [data-chpin]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;font-weight:700;margin-top:10px}}
+@media(min-width:901px){#userPop{flex-wrap:wrap}#userPop .uact{flex:1 0 100%}#userPop .uact [data-chpin]{width:100%!important;height:46px;border:0}}

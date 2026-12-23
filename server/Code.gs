@@ -30,6 +30,7 @@ function route_(r) {
     case 'cancel': return cancel_(u, r);
     case 'item': return item_(u, r);
     case 'price': return price_(u, r);
+    case 'pin': return changePin_(u, r);
     case 'logout': props_().deleteProperty('t_' + sha_(r.token)); return { ok: true };
   }
   fail_('bad_request');
@@ -37,18 +38,34 @@ function route_(r) {
 
 /* ===== الدخول ===== */
 function login_(pin) {
-  var p = props_(), now = Date.now(), f = JSON.parse(p.getProperty('fails') || '{"n":0,"t":0}');
-  if (now - f.t > LOCK_MIN * 60000) f = { n: 0, t: now };
-  if (f.n >= MAX_FAILS) fail_('locked', Math.ceil((LOCK_MIN * 60000 - (now - f.t)) / 60000));
-  var user = null;
+  var p = props_(), now = Date.now(), user = null;
+  gate_();
   if (/^\d{6}$/.test(pin)) for (var k in USERS) if (p.getProperty('pin_' + k) === pinHash_(pin)) user = k;
-  if (!user) { f.n++; if (!f.t) f.t = now; p.setProperty('fails', JSON.stringify(f)); fail_('wrong_pin'); }
+  if (!user) miss_();
   p.deleteProperty('fails');
   var all = p.getProperties();
   for (var key in all) if (key.indexOf('t_') === 0 && JSON.parse(all[key]).x < now) p.deleteProperty(key);
+  var o = all_(user); o.token = newToken_(user); return o;
+}
+/* 8 محاولات غلط تقفل الدخول ربع ساعة */
+function fails_() {
+  var f = JSON.parse(props_().getProperty('fails') || '{"n":0,"t":0}');
+  return Date.now() - f.t > LOCK_MIN * 60000 ? { n: 0, t: Date.now() } : f;
+}
+function gate_() { var f = fails_(); if (f.n >= MAX_FAILS) fail_('locked', Math.ceil((LOCK_MIN * 60000 - (Date.now() - f.t)) / 60000)); }
+function miss_() { var f = fails_(); f.n++; props_().setProperty('fails', JSON.stringify(f)); fail_('wrong_pin'); }
+function newToken_(u) {
   var token = Utilities.getUuid() + Utilities.getUuid();
-  p.setProperty('t_' + sha_(token), JSON.stringify({ u: user, x: now + TOKEN_DAYS * 86400000 }));
-  var o = all_(user); o.token = token; return o;
+  props_().setProperty('t_' + sha_(token), JSON.stringify({ u: u, x: Date.now() + TOKEN_DAYS * 86400000 }));
+  return token;
+}
+function changePin_(u, r) {
+  gate_();
+  if (!/^\d{6}$/.test(String(r.old || '')) || props_().getProperty('pin_' + u) !== pinHash_(String(r.old))) miss_();
+  var m = pinErr_(u, String(r.pin || ''));
+  if (m) fail_('pin', m);
+  setPin_(u, String(r.pin));            // يطلّع باقي أجهزته
+  return { ok: true, token: newToken_(u) };
 }
 function auth_(token) {
   var v = token && props_().getProperty('t_' + sha_(String(token)));
@@ -93,7 +110,7 @@ function invoice_(u, r) {
   var rid = String(r.rid || ''), party = txt_(r.party, 80), ref = txt_(r.ref, 60), note = txt_(r.note, 200), items = items_(), moves = moves_();
   if (!/^[\w-]{8,60}$/.test(rid)) fail_('bad_request');
   var dup = moves.filter(function (m) { return m.rid === rid; })[0];
-  if (dup) { var d = all_(u); d.id = dup.id; return d; }
+  if (dup) { var d = all_(u); d.id = dup.id; d.dup = true; return d; }
   if (!party) fail_('need_party');
   var seen = {}, lines = (r.lines || []).map(function (l) {
     var it = items.filter(function (i) { return i.c === l.c; })[0], q = Math.round(Number(l.q) * 100) / 100;
@@ -166,12 +183,15 @@ function askPin_(u) {
   if (a.getSelectedButton() !== ui.Button.OK) return;
   ui.alert(setPin_(u, a.getResponseText().trim()));
 }
-function setPin_(u, pin) {
+function pinErr_(u, pin) {
   if (!/^\d{6}$/.test(pin)) return 'لازم 6 أرقام بالضبط.';
   if (/^(\d)\1{5}$/.test(pin) || '01234567890'.indexOf(pin) >= 0 || '09876543210'.indexOf(pin) >= 0) return 'الرمز سهل، اختر غيره.';
-  var p = props_(), h = pinHash_(pin);
-  for (var k in USERS) if (k !== u && p.getProperty('pin_' + k) === h) return 'الرمز ما ينفع، اختر غيره.';
-  p.setProperty('pin_' + u, h); dropTokens_(u);
+  for (var k in USERS) if (k !== u && props_().getProperty('pin_' + k) === pinHash_(pin)) return 'الرمز ما ينفع، اختر غيره.';
+  return '';
+}
+function setPin_(u, pin) {
+  var m = pinErr_(u, pin); if (m) return m;
+  props_().setProperty('pin_' + u, pinHash_(pin)); dropTokens_(u);
   return 'تم حفظ رمز ' + NAMES[u] + '.';
 }
 function logoutAll() { dropTokens_(null); SpreadsheetApp.getUi().alert('تم إخراج كل الأجهزة.'); }

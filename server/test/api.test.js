@@ -1,5 +1,6 @@
 const fs=require('fs'),cr=require('crypto'),assert=require('assert');
-const D=Function(fs.readFileSync(__dirname+'/../../assets/data.js','utf8')+';return ITEMS')().map(i=>({...i,q:i.c==='ACC-001'?100:i.c==='SLD-008'?2:0}));
+const it=(c,ar,k,sh,q)=>({c,ar,en:c,k,sh,u:'قطعة',q});
+const D=[it('ACC-001','كفرات','إكسسوارات وتشطيب','C1',100),it('SLD-008','سحاب','سحّابات ومجاري','F2',2),...Array.from({length:8},(_,i)=>it('HNG-00'+(i+1),'مفصلة '+(i+1),'مفصلات','A1',10)),...Array.from({length:126},(_,i)=>it('TST-'+String(i+1).padStart(3,'0'),'صنف '+i,'عرض ومتفرقات','—',null))];
 const P={};let clock=Date.now();
 const mk=(data)=>({d:data,max:1000,getLastRow(){return this.d.length},getMaxRows(){return this.max},insertRowsAfter(a,n){this.max+=n},getRange(r,c,n=1,m=1){const s=this;return{getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>{const v=(s.d[r-1+i]||[])[c-1+j];return v===undefined?'':v}))},setValues(v){assert.equal(v.length,n);v.forEach((row,i)=>{assert.equal(row.length,m);s.d[r-1+i]=s.d[r-1+i]||[];row.forEach((x,j)=>s.d[r-1+i][c-1+j]=typeof x==='string'&&x[0]==="'"?x.slice(1):x)})},setValue(v){this.setValues([[v]])}}}});
 const T={'الأصناف':mk([['h'],...D.map(i=>[i.c,i.ar,i.en,i.k,i.sh,i.u,i.q===null?'':i.q,''])]),'الحركات':mk([['h']])};
@@ -30,6 +31,8 @@ T['الحركات'].d.length=1;ok(inv(N.token,'in',[{c:'ACC-001',q:1}]).id==='IN
 r=post({a:'item',token:N.token,ar:'جديد',en:'New',k:'مفصلات',sh:'A1',u:'قطعة'});ok(r.code==='HNG-009'&&r.items.length===137);
 ok(post({a:'item',token:A.token,ar:'ج',en:'N',k:'مفصلات',sh:'A1',u:'قطعة'}).err==='not_allowed');
 ok(post({a:'price',token:N.token,c:'ACC-001',p:4.555}).items[0].p===4.56&&post({a:'price',token:A.token,c:'ACC-001',p:1}).err==='not_allowed');
+ok(post({a:'pin',token:A.token,old:'111112',pin:'552901'}).err==='wrong_pin'&&post({a:'pin',token:A.token,old:'730264',pin:'481920'}).err==='pin');
+{const A2=post({a:'login',pin:'730264'}),q=post({a:'pin',token:A.token,old:'730264',pin:'552901'});ok(q.ok&&post({a:'sync',token:q.token}).ok&&post({a:'sync',token:A2.token}).err==='login'&&post({a:'login',pin:'552901'}).user==='ammar'&&post({a:'login',pin:'730264'}).err==='wrong_pin');P['fails']&&delete P['fails'];A.token=q.token}
 ok(post({a:'logout',token:A.token}).ok&&post({a:'sync',token:A.token}).err==='login');
 for(let i=0;i<8;i++)ok(post({a:'login',pin:'000001'}).err==='wrong_pin');ok(post({a:'login',pin:'481920'}).err==='locked'&&post({a:'sync',token:N.token}).ok);
 clock+=16*6e4;ok(post({a:'login',pin:'481920'}).ok);clock+=31*864e5;ok(post({a:'sync',token:N.token}).err==='login');

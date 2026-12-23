@@ -3,7 +3,7 @@ let L='ar';
 const T={
  appName:['مستودع متين','Mateen Warehouse'], wms:['نظام إدارة مستودع المصنع','Factory warehouse management'],
  enterPin:['أدخل رمز الدخول','Enter access code'], enter:['دخول','Sign in'],
- wrongPin:['رمز غير صحيح','Wrong code'], pin4:['أدخل الرمز المكوّن من ٤ أرقام','Enter the 4-digit code'],
+ wrongPin:['رمز غير صحيح','Wrong code'], pin4:['أدخل الرمز المكوّن من 6 أرقام','Enter the 6-digit code'],
  internal:['نظام داخلي — مصنع متين للصناعات الخشبية','Internal — Mateen Wood Industries'],
  navHome:['الرئيسية','Home'], navMoves:['الحركات','Movements'], navStock:['المخزون','Inventory'],
  welcome:['أهلاً بك 👋','Welcome 👋'], todaySum:['ملخص مستودع متين','Mateen warehouse summary'],
@@ -86,9 +86,9 @@ const iCat=c=>L==='ar'?c:(CAT_EN[c]||c);
 const iUnit=u=>L==='ar'?u:(UNIT_EN[u]||u);
 
 const USERS={
- radwan:{ar:'رضوان الرشيد',en:'Radwan Al-Rasheed',rar:'مدير المصنع',ren:'Factory manager',ini:'ر',h:''},
- nawas:{ar:'نواس الأميري',en:'Nawaz Al-Amiri',rar:'مدير المصنع / أمين المستودع / مسؤول الوارد',ren:'Factory manager / Warehouse keeper / Receiving officer',ini:'ن',h:''},
- ammar:{ar:'عمار أبو الخير',en:'Ammar Abu Al-Khair',rar:'مسؤول الصرف',ren:'Issuing officer',can:'out',ini:'ع',h:''}
+ radwan:{ar:'رضوان الرشيد',en:'Radwan Al-Rasheed',rar:'مدير المصنع',ren:'Factory manager',ini:'ر'},
+ nawas:{ar:'نواس الأميري',en:'Nawaz Al-Amiri',rar:'مدير المصنع / أمين المستودع / مسؤول الوارد',ren:'Factory manager / Warehouse keeper / Receiving officer',ini:'ن'},
+ ammar:{ar:'عمار أبو الخير',en:'Ammar Abu Al-Khair',rar:'مسؤول الصرف',ren:'Issuing officer',can:'out',ini:'ع'}
 };
 let ME=null;
 /* عمار للصرف فقط، نواس ورضوان للاثنين */
@@ -100,15 +100,7 @@ const BY_CODE={}; ITEMS.forEach(i=>BY_CODE[i.c]=i);
 const MEM={};
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(k in MEM?MEM[k]:d)}catch(e){return k in MEM?MEM[k]:d}}
 function save(k,v){MEM[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-let MOVES=load(K_MOV,null);
-if(!MOVES||!MOVES.length||!MOVES[0].tm){
- MOVES=[
-  {id:'IN-001',t:'in',party:'مورد الخامات',code:'BRK-002',shelf:'A2',qty:20,date:'2026-09-17',tm:'09:10'},
-  {id:'OUT-001',t:'out',party:'قسم الإنتاج',code:'BRK-002',shelf:'A2',qty:5,date:'2026-09-17',tm:'11:30'}
- ];
- save(K_MOV,MOVES);
-}
-let PRICES=load(K_PRC,{});
+let MOVES=[],PRICES={};
 
 const counted=i=>i.q!==null&&i.q!==undefined;
 function balance(code){const it=BY_CODE[code];if(!it)return 0;let b=counted(it)?it.q:0;MOVES.forEach(m=>{if(m.code===code&&!m.x)b+=m.t==='in'?m.qty:-m.qty});return b}
@@ -158,14 +150,14 @@ const K_MGR='mtnw_mgr', K_APR='mtnw_approvals';
 const tr=(a,e)=>L==='ar'?a:e;
 const repKey=rows=>JSON.stringify(rows.map(m=>[m.id,m.code,m.qty,m.party,m.date]));
 const SGN={
- nawas:{k:'mtnw_nws',a:'mtnw_nws_signed',ar:'نواس الأميري',en:'Nawaz Al-Amiri',btn:['وقّع باسم نواس','Sign as Nawaz'],own:false},
+ nawas:{k:'mtnw_nws',a:'mtnw_nws_signed',ar:'نواس الأميري',en:'Nawaz Al-Amiri',btn:['وقّع باسم نواس','Sign as Nawaz'],own:true},
  radwan:{k:K_MGR,a:K_APR,ar:'رضوان الرشيد',en:'Radwan Al-Rasheed',btn:['وقّع باسم رضوان الرشيد','Sign as Radwan Al-Rasheed'],own:true}
 };
 function signSlot(who,ym,rows){
  const w=SGN[who], me=load(w.k,null), ap=load(w.a,{})[ym];
  if(me&&ap&&ap.key===repKey(rows)){
-  const n=load('mtnw_sig',4)===3?3:4;
-  const im=w.own?`<img class="sigImg" src="${me.sig}" alt="${w.ar}">`:`<img class="sigImg${ME===who?' sigSw" data-sigsw="1" title="'+tr('اضغط لتبديل التوقيع','Click to switch signature'):''}" src="assets/sig-nawas-${n}.png" alt="${w.ar}">`;
+  
+  const im=`<img class="sigImg" src="${me.sig}" alt="${w.ar}">`;
   return im+(ME!==who?'':`<button class="unsign docbtns" data-unsign="${who}">${tr('إلغاء التوقيع','Cancel signature')}</button>`);
  }
  if(ME!==who)return `<span class="sigE aprE"><em class="aprHint docbtns">${tr('بانتظار توقيع ','Awaiting signature: ')+tr(w.ar,w.en)}</em></span>`;
@@ -198,7 +190,7 @@ function openApproval(who,cancel){
  w.innerHTML=`<form class="box aprBox"><h3>${(cancel?tr('إلغاء توقيع ','Cancel signature: '):tr('توقيع ','Signature: '))+nm}</h3>
   <p>${cancel?tr('أدخل رمزك لإلغاء توقيعك على تقرير ','Enter your PIN to cancel your signature on ')+monLabel(ym):mg?tr('راجع تقرير ','Review ')+monLabel(ym)+tr(' ثم أدخل رمزك.',' then enter your PIN.'):tr('أول مرة: اختر رمز خاص بتوقيعك، غير رمز الدخول، ولا تعطيه لأحد.','First time: choose a signing PIN, different from your sign-in code, and keep it private.')}</p>
   ${pin('aP',mg?tr('رمز التوقيع','Signing PIN'):tr('اختر رمز للتوقيع (4 أرقام أو أكثر)','Choose a signing PIN (4+ digits)'))}
-  ${mg?'':pin('aP2',tr('أعد كتابة الرمز','Repeat the PIN'))+(!W.own?'':`<label for="aF">${tr('صورة توقيعك','Your signature image')}</label><input id="aF" type="file" accept="image/*"><label class="aprCk"><input id="aC" type="checkbox"> ${tr('أنا رضوان الرشيد وأوافق على استخدام توقيعي هنا','I am Radwan Al-Rasheed and I agree to use my signature here')}</label>`)}
+  ${mg?'':pin('aP2',tr('أعد كتابة الرمز','Repeat the PIN'))+(!W.own?'':`<label for="aF">${tr('صورة توقيعك','Your signature image')}</label><input id="aF" type="file" accept="image/*"><label class="aprCk"><input id="aC" type="checkbox"> ${tr('أنا '+W.ar+' وأوافق على استخدام توقيعي هنا','I am '+W.en+' and I agree to use my signature here')}</label>`)}
   <div class="aprErr" role="alert"></div>
   <button class="btn block" type="submit">${cancel?tr('إلغاء التوقيع','Cancel signature'):tr('وقّع التقرير','Sign report')}</button><button class="btn sec block" type="button" data-x>${t('close')}</button></form>`;
  document.body.appendChild(w);
@@ -213,7 +205,7 @@ function openApproval(who,cancel){
     if(!/^\d{4,}$/.test(p))return err(tr('الرمز لازم 4 أرقام أو أكثر','PIN must be 4+ digits'));
     if(p!==q('#aP2').value)return err(tr('الرمزين غير متطابقين','PINs do not match'));
     if(W.own&&!q('#aF').files[0])return err(tr('ارفع صورة التوقيع','Add the signature image'));
-    if(W.own&&!q('#aC').checked)return err(tr('لازم موافقة رضوان الرشيد','Radwan must agree first'));
+    if(W.own&&!q('#aC').checked)return err(tr('لازم توافق أول','You must agree first'));
     const sig=W.own?await sigFromFile(q('#aF').files[0]):'',salt=String(Date.now())+Math.random();
     save(W.k,{salt,hash:await pinHash(p,salt),sig});
    }
@@ -362,11 +354,39 @@ V.moves=()=>{
  <div class="card">${movesTable(docsOf(rows).map(d=>{const a=MOVES.filter(m=>m.id===d.id);return Object.assign({},q?d.lines[0]:a[0],{n:a.length})}))}</div>`;
 };
 
+/* ===== الربط مع الشيت الخاص ===== */
+const K_TOK='mtnw_token',K_DATA='mtnw_data';let TOKEN=load(K_TOK,''),SYNCED=0,DATAK='';
+async function api(o){
+ if(!API_URL)throw{err:'no_api'};
+ const c=new AbortController(),h=setTimeout(()=>c.abort(),45000);let r;
+ try{r=await(await fetch(API_URL,{method:'POST',body:JSON.stringify(Object.assign({token:TOKEN},o)),signal:c.signal})).json()}catch(e){throw{err:'net'}}finally{clearTimeout(h)}
+ if(!r.ok){if(r.err==='login'&&ME)signOut(tr('انتهى الدخول، اكتب رمزك من جديد.','Session ended, enter your code again.'));throw r}
+ return r}
+function apiMsg(e){const i=e&&e.info,n=i&&BY_CODE[i]?iName(BY_CODE[i])+': ':'';
+ return ({net:tr('انقطع الاتصال. تأكد من النت وجرّب مرة ثانية، وما بتتكرر الفاتورة.','Connection lost. Check the internet and try again, the invoice will not repeat.'),no_api:tr('الربط لسه ما اكتمل.','Not connected yet.'),wrong_pin:t('wrongPin'),locked:tr('محاولات كثيرة غلط. جرّب بعد '+i+' دقيقة.','Too many wrong tries. Try again in '+i+' min.'),busy:tr('فيه أحد يحفظ الحين، جرّب بعد لحظة.','Someone else is saving, try again in a moment.'),login:tr('اكتب رمزك من جديد.','Enter your code again.'),not_allowed:tr('ما عندك صلاحية.','You do not have permission.'),over:n+tr('الموجود أقل من الكمية المطلوبة.','not enough in stock.'),used:n+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.'),exists:tr('فيه صنف بنفس الاسم.','An item with this name exists.'),pin:i})[e&&e.err]||tr('صار خطأ، جرّب مرة ثانية.','Something went wrong, try again.')}
+function applyData(o,cached){
+ ITEMS.length=0;for(const k in BY_CODE)delete BY_CODE[k];PRICES={};
+ o.items.forEach(i=>{ITEMS.push(i);BY_CODE[i.c]=i;if(i.p!==null&&i.p!==undefined)PRICES[i.c]=i.p});
+ MOVES=o.moves;DATAK=JSON.stringify([o.items,o.moves]);
+ if(!cached){SYNCED=Date.now();save(K_DATA,{items:o.items,moves:o.moves})}}
+/* يجيب آخر شي سجلوه الباقين، وما يقاطعك وأنت تكتب */
+async function sync(){if(!ME||!TOKEN||document.hidden)return;
+ const at=SYNCED;
+ try{const o=await api({a:'sync'}),old=DATAK;if(!ME||at!==SYNCED)return;applyData(o);if(old===DATAK)return;
+  if(S.page==='form'){if(document.getElementById('ivL')&&!document.querySelector('#ivL :focus'))ivPaint();return}
+  if(!document.querySelector('.modal')&&!(document.activeElement&&document.activeElement.matches('input,select,textarea'))&&!S.pbuf)render()}catch(e){}}
+setInterval(sync,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-SYNCED>8000)sync()});
+function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};document.querySelectorAll('.modal').forEach(m=>m.remove());
+ window.gateReset&&gateReset();document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');if(msg)document.getElementById('pinErr').textContent=msg}
+function changePin(){const f=(id,l)=>`<div class="field full"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`;
+ modalBox('ivmd',`<h3>${tr('تغيير الرمز','Change code')}</h3><p>${tr('6 أرقام. بعد التغيير تطلع باقي أجهزتك وتدخل بالرمز الجديد.','6 digits. Your other devices are signed out and need the new code.')}</p><div class="form">${f('cO',tr('الرمز الحالي','Current code'))+f('cN',tr('الرمز الجديد','New code'))+f('cR',tr('أعد كتابة الجديد','Repeat the new code'))}</div>`+mBtns(tr('تغيير الرمز','Change code')),async w=>{
+ const g=x=>w.querySelector(x).value;if(!/^\d{6}$/.test(g('#cN')))return t('pin4');if(g('#cN')!==g('#cR'))return tr('الرمزين الجديدين مو متطابقين.','The new codes do not match.');
+ const o=await api({a:'pin',old:g('#cO'),pin:g('#cN')});TOKEN=o.token;save(K_TOK,TOKEN);toast(tr('تم تغيير الرمز','Code changed'))})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-chpin]'))changePin()});
+
 /* ===== الفواتير: عدة أصناف في فاتورة واحدة برقم متسلسل =====
    كل سطر في MOVES = صنف في فاتورة، والأسطر اللي لها نفس id هي فاتورة واحدة */
-const K_DRF='mtnw_drafts',K_NIT='mtnw_newitems';
-const addItem=i=>{if(!BY_CODE[i.c]){ITEMS.push(i);BY_CODE[i.c]=i}};
-load(K_NIT,[]).forEach(addItem);
+const K_DRF='mtnw_drafts';
 const docNo=id=>{const p=String(id).split('-');return p[0]+'-'+String(p[1]||'').padStart(4,'0')};
 const byName=u=>USERS[u]?tr(USERS[u].ar,USERS[u].en):'';
 const cntItems=n=>L==='ar'?(n===1?'صنف واحد':n===2?'صنفين':n<11?n+' أصناف':n+' صنف'):n+(n===1?' item':' items');
@@ -375,6 +395,7 @@ const IVB={party:'',ref:'',note:'',lines:[]};
 const DRF=load(K_DRF,{});
 const dr=ty=>{const d=DRF[ty]=Object.assign({},IVB,{lines:[]},DRF[ty]);d.lines=d.lines.filter(l=>BY_CODE[l.c]);return d};
 const drSave=()=>save(K_DRF,DRF);
+const newRid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 const lineBad=(l,ty)=>!(l.q>0)||(ty==='out'&&l.q>balance(l.c)+1e-9);
 function ivAdd(c,ty){const d=dr(ty||S.ft),l=d.lines.find(x=>x.c===c);if(l)l.q=(l.q||0)+1;else d.lines.push({c,q:1});drSave()}
@@ -410,14 +431,17 @@ V.form=()=>{const isIn=S.ft==='in',d=dr(S.ft),ps=[...new Set(MOVES.filter(m=>m.t
    <div class="ivf"><label class="srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ivQ" autocomplete="off" placeholder="${tr('ابحث وضيف صنف: الاسم أو الكود أو الرف','Search to add: name, code or ROFF')}" aria-label="${tr('ابحث وضيف صنف','Search to add an item')}"></label><button type="button" class="btn sec" id="btnScan" aria-label="${tr('مسح الباركود','Scan barcode')}" title="${tr('مسح الباركود','Scan barcode')}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9v6M12 9v6M16 9v6"/></svg></button><div class="ivr" id="ivR" hidden></div></div>
    <div id="ivL">${ivLines()}</div></div></div>
   <div class="card prev ivs" id="ivS">${ivSum()}</div></div>`};
-function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
- MOVES=load(K_MOV,MOVES);const d=dr(ty),party=d.party.trim(),er=(m,f)=>{ivPaint();document.getElementById('fErr').textContent=m;const e=f&&document.querySelector(f);if(e)e.focus()};
+async function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
+ const d=dr(ty),party=d.party.trim(),er=(m,f)=>{ivPaint();document.getElementById('fErr').textContent=m;const e=f&&document.querySelector(f);if(e)e.focus()};
  if(!party){er(ty==='in'?tr('اكتب الجهة الموردة.','Enter the supplier.'):tr('اكتب الجهة المستفيدة.','Enter the receiving party.'),'#ivP');return}
  if(!d.lines.length){er(tr('ضيف صنف واحد على الأقل.','Add at least one item.'),'#ivQ');return}
  const bad=d.lines.find(l=>lineBad(l,ty));if(bad){er(iName(BY_CODE[bad.c])+': '+lineInfo(bad,ty)[1],`[data-ivc="${bad.c}"] [data-ivq]`);return}
- const id=nextId(ty),date=todayISO(),tm=nowHM();
- d.lines.forEach(l=>MOVES.push({id,t:ty,party,ref:d.ref.trim(),note:d.note.trim(),by:ME,code:l.c,shelf:BY_CODE[l.c].sh,qty:l.q,date,tm}));
- save(K_MOV,MOVES);delete DRF[ty];drSave();toast(tr('تم تسجيل الفاتورة ','Invoice saved ')+docNo(id));go('doc',{doc:id})}
+ /* نفس رقم الطلب لو انقطع النت وأعاد المحاولة، فما تتكرر الفاتورة */
+ if(!d.rid){d.rid=newRid();drSave()}
+ const bt=document.querySelector('[data-ivok]');bt.disabled=true;bt.textContent=tr('يحفظ…','Saving…');
+ try{const o=await api({a:'invoice',t:ty,party,ref:d.ref.trim(),note:d.note.trim(),rid:d.rid,lines:d.lines.map(l=>({c:l.c,q:l.q}))});
+  delete DRF[ty];drSave();applyData(o);toast(o.dup?tr('الفاتورة محفوظة من المحاولة الأولى، راجع أصنافها','Already saved on the first try, check its items'):tr('تم تسجيل الفاتورة ','Invoice saved ')+docNo(o.id));go('doc',{doc:o.id})}
+ catch(e){if(document.getElementById('ivS')){ivPaint();document.getElementById('fErr').textContent=apiMsg(e)}else toast(apiMsg(e))}}
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return '—';const isIn=d.t==='in',R=(a,b)=>b?`<div><span>${a}</span><b>${b}</b></div>`:'';
  return `<div class="docbtns ivtop"><button type="button" class="back" data-nav="moves" aria-label="${tr('رجوع للحركات','Back to movements')}" title="${tr('رجوع للحركات','Back to movements')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span></span>${!d.x&&mayDo(d.t)?`<button type="button" class="btn sec ivcx" data-ivcancel="${esc(d.id)}">${tr('إلغاء الفاتورة','Cancel invoice')}</button>`:''}${mayDo(d.t)?`<button type="button" class="btn sec" data-form="${d.t}">${tr('فاتورة جديدة','New invoice')}</button>`:''}<button type="button" class="btn" id="btnPrint">${PRI} ${t('print')}</button></div>
  <div class="card inv ${d.x?'cx':''}"><header><div><h1>${isIn?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1><b class="ino" dir="ltr">${esc(docNo(d.id))}</b></div><img src="assets/logo-full.png" alt="Mateen"></header>
@@ -428,21 +452,18 @@ V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return '—';c
  <div class="isg"><div><span>${isIn?tr('مسؤول الوارد','Receiving officer'):tr('مسؤول الصرف','Issuing officer')}</span><i></i></div><div><span>${isIn?tr('مندوب المورد','Supplier representative'):tr('المستلم','Receiver')}</span><i></i></div></div></div>`};
 function modalBox(cls,html,onOk){const w=document.createElement('div'),bk=document.activeElement;w.className='modal '+cls;w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.innerHTML='<form class="box" novalidate>'+html+'</form>';
  const off=()=>{w.remove();document.removeEventListener('keydown',ky);bk&&bk.isConnected&&bk.focus&&bk.focus()},ky=e=>{if(e.key==='Escape')off()};
- w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-x]'))off()});w.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const r=onOk(w);if(r)w.querySelector('.ferr').textContent=r;else off()});
+ w.addEventListener('click',e=>{if(e.target===w||e.target.closest('[data-x]'))off()});w.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const b=w.querySelector('[type=submit]');if(b.disabled)return;b.disabled=true;let r;try{r=await onOk(w)}catch(x){r=apiMsg(x)}b.disabled=false;if(r)w.querySelector('.ferr').textContent=r;else off()});
  document.addEventListener('keydown',ky);document.body.appendChild(w);const f=w.querySelector('input');f&&f.focus();return w}
 const mBtns=(ok,cls)=>`<div class="ferr" role="alert"></div><div class="lbx"><button type="submit" class="btn ${cls||''}">${ok}</button><button type="button" class="btn sec" data-x>${tr('رجوع','Back')}</button></div>`;
 /* الإلغاء يخلي الرقم محفوظ ويرجع الرصيد */
-function ivCancel(id){modalBox('ivmd',`<h3>${tr('إلغاء الفاتورة','Cancel invoice')} <bdi>${esc(docNo(id))}</bdi></h3><p>${tr('الرصيد بيرجع زي قبل، والفاتورة تبقى في السجل مكتوب عليها ملغاة.','Balances go back, and the invoice stays in the log marked as cancelled.')}</p><div class="field"><label for="ivW">${tr('سبب الإلغاء','Reason')}</label><input id="ivW" maxlength="120" autocomplete="off"></div>`+mBtns(tr('إلغاء الفاتورة','Cancel invoice'),'red'),w=>{
+function ivCancel(id){modalBox('ivmd',`<h3>${tr('إلغاء الفاتورة','Cancel invoice')} <bdi>${esc(docNo(id))}</bdi></h3><p>${tr('الرصيد بيرجع زي قبل، والفاتورة تبقى في السجل مكتوب عليها ملغاة.','Balances go back, and the invoice stays in the log marked as cancelled.')}</p><div class="field"><label for="ivW">${tr('سبب الإلغاء','Reason')}</label><input id="ivW" maxlength="120" autocomplete="off"></div>`+mBtns(tr('إلغاء الفاتورة','Cancel invoice'),'red'),async w=>{
  const why=w.querySelector('#ivW').value.trim();if(!why)return tr('اكتب سبب الإلغاء.','Enter the reason.');
- MOVES=load(K_MOV,MOVES);const ls=MOVES.filter(m=>m.id===id);if(!ls.length||ls[0].x||!mayDo(ls[0].t))return tr('ما ينفع إلغاؤها.','It cannot be cancelled.');
- if(ls[0].t==='in'){const b=ls.find(m=>balance(m.code)-m.qty<-1e-9);if(b)return iName(BY_CODE[b.code])+': '+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.')}
- const x={by:ME,date:todayISO(),tm:nowHM(),why};ls.forEach(m=>m.x=x);save(K_MOV,MOVES);toast(tr('تم إلغاء الفاتورة','Invoice cancelled'));render()})}
+ applyData(await api({a:'cancel',id,why}));toast(tr('تم إلغاء الفاتورة','Invoice cancelled'));render()})}
 function newItem(){const ks=[...new Set(ITEMS.map(i=>i.k))],us=[...new Set(ITEMS.map(i=>i.u))].filter(u=>u!=='—'),sh=[...new Set(ITEMS.map(i=>i.sh))].filter(x=>x!=='—').sort(),op=(a,f)=>a.map(v=>`<option value="${esc(v)}">${esc(f?f(v):v)}</option>`).join('');
- modalBox('ivmd',`<h3>${tr('صنف جديد','New item')}</h3><div class="form"><div class="field full"><label for="nA">${tr('الاسم بالعربي','Arabic name')}</label><input id="nA" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nE">${tr('الاسم بالإنجليزي (للملصق)','English name (for the label)')}</label><input id="nE" dir="ltr" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nK">${t('category')}</label><select id="nK">${op(ks,iCat)}</select></div><div class="field"><label for="nS">${t('rack')}</label><select id="nS"><option value="—">${t('noRack')}</option>${op(sh)}</select></div><div class="field"><label for="nU">${tr('الوحدة','Unit')}</label><select id="nU">${op(us,iUnit)}</select></div></div>`+mBtns(tr('حفظ وإضافة للفاتورة','Save and add')),w=>{
+ modalBox('ivmd',`<h3>${tr('صنف جديد','New item')}</h3><div class="form"><div class="field full"><label for="nA">${tr('الاسم بالعربي','Arabic name')}</label><input id="nA" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nE">${tr('الاسم بالإنجليزي (للملصق)','English name (for the label)')}</label><input id="nE" dir="ltr" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nK">${t('category')}</label><select id="nK">${op(ks,iCat)}</select></div><div class="field"><label for="nS">${t('rack')}</label><select id="nS"><option value="—">${t('noRack')}</option>${op(sh)}</select></div><div class="field"><label for="nU">${tr('الوحدة','Unit')}</label><select id="nU">${op(us,iUnit)}</select></div></div>`+mBtns(tr('حفظ وإضافة للفاتورة','Save and add')),async w=>{
  const g=x=>w.querySelector(x).value.trim(),ar=g('#nA'),en=g('#nE');if(!ar||!en)return tr('اكتب الاسم بالعربي والإنجليزي.','Enter both names.');
  if(ITEMS.some(i=>i.ar===ar))return tr('فيه صنف بنفس الاسم.','An item with this name exists.');
- const k=g('#nK'),pf=ITEMS.find(i=>i.k===k).c.split('-')[0],n=Math.max(...ITEMS.filter(i=>i.c.startsWith(pf+'-')).map(i=>+i.c.split('-')[1]||0))+1,it={c:pf+'-'+String(n).padStart(3,'0'),ar,en,k,sh:g('#nS'),u:g('#nU'),q:0,st:1,sr:0};
- addItem(it);save(K_NIT,load(K_NIT,[]).concat(it));ivAdd(it.c,'in');ivPaint(it.c);toast(tr('انضاف الصنف ','Item added ')+'MTN-'+it.c)})}
+ const o=await api({a:'item',ar,en,k:g('#nK'),sh:g('#nS'),u:g('#nU')});applyData(o);ivAdd(o.code,'in');ivPaint(o.code);toast(tr('انضاف الصنف ','Item added ')+'MTN-'+o.code)})}
 document.addEventListener('focusin',e=>{if(e.target.id==='ivQ')ivFind(e.target.value);else{const r=document.getElementById('ivR');if(r&&!r.hidden&&!e.target.closest('.ivf'))r.hidden=true}});
 document.addEventListener('keydown',e=>{if(e.target.id!=='ivQ')return;if(e.key==='Enter'){e.preventDefault();const b=e.target.value.trim()&&document.querySelector('#ivR [data-ivadd]');if(b)b.click()}else if(e.key==='Escape')document.getElementById('ivR').hidden=true});
 document.addEventListener('input',e=>{const el=e.target;
@@ -641,7 +662,7 @@ function render(){
  const be=document.getElementById('btnEnter');if(be)be.textContent=t('enter');
  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',navOf(S.page)===b.dataset.nav));
  const main=document.getElementById('main');const pl0=main&&main.querySelector('.plist'),plK=[S.pf,S.qp].join('|'),plT=pl0&&pl0.dataset.k===plK?pl0.scrollTop:0;
- if(main)main.innerHTML=V[S.page]?V[S.page]():'';
+ if(main)main.innerHTML=ME&&V[S.page]?V[S.page]():'';
  {const pl=main&&main.querySelector('.plist');if(pl){pl.dataset.k=plK;pl.scrollTop=plT}}
  if(window.THEME&&window.THEME.after)window.THEME.after(S.page,H);
  drawQRs();
@@ -818,7 +839,7 @@ document.addEventListener('click',e=>{
   else if(k==='.'){if(S.pbuf.indexOf('.')<0)S.pbuf=(S.pbuf||'0')+'.'}
   else if(S.pbuf.replace('.','').length<7)S.pbuf+=k;
   render();return}
- if(e.target.closest('#pSave')){const src=S.pbuf!==''?S.pbuf:(PRICES[S.pcode]!==undefined?String(PRICES[S.pcode]):'');const v=parseFloat(src);if(!(v>=0)){toast(t('badPrice'));return}PRICES[S.pcode]=v;save(K_PRC,PRICES);S.pbuf='';toast(t('priceSaved'));render();return}
+ if(e.target.closest('#pSave')){const src=S.pbuf!==''?S.pbuf:(PRICES[S.pcode]!==undefined?String(PRICES[S.pcode]):'');const v=parseFloat(src);if(!(v>=0)){toast(t('badPrice'));return}const c=S.pcode,bs=e.target.closest('#pSave');bs.disabled=true;bs.textContent=tr('يحفظ…','Saving…');api({a:'price',c,p:v}).then(o=>{applyData(o);S.pbuf='';toast(t('priceSaved'));render()},x=>{toast(apiMsg(x));render()});return}
  if(e.target.closest('#btnScan,[data-scan]')){openScan();return}
 });
 document.addEventListener('input',e=>{
@@ -963,19 +984,17 @@ function printLabels(code){
  window.gateReset=()=>{buf='';err.textContent='';paint()};
  async function enter(){
   if(busy)return;
-  if(buf.length<4){err.textContent=t('pin4');return}
+  if(buf.length<6){err.textContent=t('pin4');return}
   busy=true;
-  const p=buf;buf='';let u;
-  try{
-   for(const k of Object.keys(USERS))if(await pinHash(p,'mtn-'+k)===USERS[k].h){u=k;break}
-   if(u){ME=u;save(K_OK,u);S.page='home';start()}
-   else err.textContent=t('wrongPin');
-  }finally{busy=false}
+  const p=buf;err.textContent=tr('لحظة…','One moment…');
+  try{const o=await api({a:'login',pin:p});TOKEN=o.token;save(K_TOK,TOKEN);ME=o.user;save(K_OK,ME);applyData(o);S.page='home';err.textContent='';start()}
+  catch(e){err.textContent=apiMsg(e)}
+  finally{buf='';busy=false}
   paint();
  }
  function push(k){
   if(k==='⌫'){buf=buf.slice(0,-1);paint();return}
-  if(buf.length<4){buf+=String(k);err.textContent='';paint();if(buf.length===4)setTimeout(enter,140)}
+  if(busy)return;if(buf.length<6){buf+=String(k);err.textContent='';paint();if(buf.length===6)setTimeout(enter,140)}
  }
  padEl.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!=='')push(b.dataset.k)});
  document.addEventListener('keydown',e=>{
@@ -992,9 +1011,10 @@ function start(){document.getElementById('login').classList.add('hide');document
 
 const lb=document.getElementById('langBtn');if(lb)lb.addEventListener('click',()=>{L=L==='ar'?'en':'ar';render();window.gateReset&&gateReset()});
 const db=document.getElementById('darkBtn');if(db)db.addEventListener('click',()=>{const d=document.documentElement;d.setAttribute('data-theme',d.getAttribute('data-theme')==='dark'?'light':'dark');render()});
-const ob=document.getElementById('outBtn');if(ob)ob.addEventListener('click',()=>{save(K_OK,0);ME=null;window.gateReset&&gateReset();document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide')});
+const ob=document.getElementById('outBtn');if(ob)ob.addEventListener('click',()=>{const k=TOKEN;signOut();if(k)fetch(API_URL,{method:'POST',body:JSON.stringify({a:'logout',token:k})}).catch(()=>{})});
 
 window.APP={go:(p,o)=>go(p,o),search:q=>{S.qs=q||'';go('stock',{tab:'items'})}};
 
 render();
-{const u=load(K_OK,0);if(USERS[u]){ME=u;start()}}
+{const u=load(K_OK,0),c=load(K_DATA,null);if(USERS[u]&&TOKEN&&c){ME=u;applyData(c,true);start();sync()}}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
