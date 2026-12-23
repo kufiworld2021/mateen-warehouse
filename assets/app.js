@@ -264,25 +264,26 @@ async function buildXls(ym){
  return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 /* ===== كل الأصناف كملف Excel ===== */
-async function buildStockXls(){
+async function buildStockXls(mode){const PM=mode==='price';
  await xlLib();
  const wb=new ExcelJS.Workbook(),ar=L==='ar',F='Arial',G='FF67793F',INK='FF2B2F1C',MUT='FF6B7357';
  const start={vertical:'middle',horizontal:ar?'right':'left',readingOrder:ar?2:1,wrapText:true},mid={vertical:'middle',horizontal:'center'},line={style:'thin',color:{argb:'FFDDE2CB'}};
  const ws=wb.addWorksheet(tr('الأصناف','Items'),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
- const cols=[['#',5],[t('codeL'),15],[tr('الصنف','Item (Arabic)'),40],[tr('الاسم بالإنجليزي','Item (English)'),36],[tr('التصنيف','Category'),24],[t('rack'),9],[tr('الوحدة','Unit'),14],[tr('رصيد البداية','Opening'),13],[tr('الوارد','Received'),11],[tr('المنصرف','Issued'),11],[tr('الرصيد الحالي','Balance'),14],[t('unitPrice'),16],[tr('القيمة (ر.س)','Value (SAR)'),15]];
- ws.columns=cols.map(c=>({width:c[1]}));
+ const cols=[['#',5],[t('codeL'),15],[tr('الصنف','Item (Arabic)'),40],[tr('الاسم بالإنجليزي','Item (English)'),36],[tr('التصنيف','Category'),24],[t('rack'),9],[tr('الوحدة','Unit'),14],[tr('رصيد البداية','Opening'),13],[tr('الوارد','Received'),11],[tr('المنصرف','Issued'),11],[tr('الرصيد الحالي','Balance'),14],[t('unitPrice'),16],[tr('القيمة (ر.س)','Value (SAR)'),15],[tr('رصيد وقت التنزيل','Balance at download'),12]];
+ ws.columns=cols.map((c,i)=>({width:c[1],hidden:i===13||(PM&&i>=7&&i<=9)}));
  const put=(a,v,f,al)=>{const c=ws.getCell(a);c.value=v;c.font=Object.assign({name:F,size:11,color:{argb:INK}},f);c.alignment=al||start;return c};
  const n0=new Date(),H0=4,N=ITEMS.length,A=H0+1,Z=H0+N,un=tr('غير محسوب','Not counted');
- ws.mergeCells('A1:G1');put('A1',tr('مستودع متين · دليل المخزون','Mateen Warehouse · Stock list'),{size:18,bold:true},Object.assign({},start,{wrapText:false}));ws.getRow(1).height=32;
+ ws.mergeCells('A1:G1');put('A1',PM?tr('مستودع متين · تسعير الأصناف','Mateen Warehouse · Item pricing'):tr('مستودع متين · دليل المخزون','Mateen Warehouse · Stock list'),{size:18,bold:true},Object.assign({},start,{wrapText:false}));ws.getRow(1).height=32;
  ws.mergeCells('A2:G2');put('A2',t('issuedAt')+': '+todayDMY(),{color:{argb:MUT}},Object.assign({},start,{wrapText:false}));
+ ws.mergeCells('A3:G3');put('A3',tr('عدّل العمود الأصفر بس، واحفظ الملف، وبعدها ارفعه من التطبيق.','Edit the yellow column only, save the file, then upload it in the app.'),{bold:true,color:{argb:'FF9A6A00'}},Object.assign({},start,{wrapText:false}));ws.getRow(3).height=22;
  try{const b=await (await fetch('assets/logo-mark.png')).arrayBuffer();ws.addImage(wb.addImage({buffer:b,extension:'png'}),{tl:{col:12.3,row:.1},ext:{width:58,height:58}})}catch(e){}
  cols.forEach((h,i)=>{const c=ws.getCell(H0,i+1);c.value=h[0];c.font={name:F,size:11,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:G}};c.alignment={vertical:'middle',horizontal:'center',wrapText:true}});ws.getRow(H0).height=30;
  const io={};MOVES.forEach(m=>{if(m.x)return;const o=io[m.code]=io[m.code]||{in:0,out:0};o[m.t]+=m.qty});
  let tv=0;const cat={};
  ITEMS.forEach((i,k)=>{const R=A+k,o=io[i.c]||{in:0,out:0},cn=counted(i),b=cn?i.q+o.in-o.out:un,p=PRICES[i.c],val=cn&&p!==undefined?b*p:'';if(val!=='')tv+=val;
   const g=cat[i.k]=cat[i.k]||{n:0,c:0,v:0};g.n++;if(cn)g.c++;if(val!=='')g.v+=val;
-  [k+1,'MTN-'+i.c,i.ar,i.en,iCat(i.k),i.sh||'—',i.u&&i.u!=='—'?iUnit(i.u):'—',cn?i.q:null,o.in,o.out,{formula:`IF(H${R}="","${un}",H${R}+I${R}-J${R})`,result:b},p===undefined?null:p,{formula:`IF(OR(H${R}="",L${R}=""),"",K${R}*L${R})`,result:val}].forEach((v,j)=>{const c=ws.getCell(R,j+1);c.value=v;
-   c.font={name:F,size:11,bold:j===10||j===2,color:{argb:j===10&&!cn?'FFB4532A':j===0?MUT:INK}};c.alignment=j===2?start:j===4?Object.assign({},start,{indent:1}):j===3?{vertical:'middle',horizontal:'left',readingOrder:1,wrapText:true,indent:1}:mid;c.border={bottom:line};if(k%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6EC'}};
+  [k+1,'MTN-'+i.c,i.ar,i.en,iCat(i.k),i.sh||'—',i.u&&i.u!=='—'?iUnit(i.u):'—',cn?i.q:null,o.in,o.out,cn?Math.round(b*100)/100:b,p===undefined?null:p,{formula:`IF(AND(ISNUMBER(K${R}),ISNUMBER(L${R})),K${R}*L${R},"")`,result:val},cn?Math.round(b*100)/100:null].forEach((v,j)=>{const c=ws.getCell(R,j+1);c.value=v;
+   c.font={name:F,size:11,bold:j===10||j===2,color:{argb:j===10&&!cn?'FFB4532A':j===0?MUT:INK}};c.alignment=j===2?start:j===4?Object.assign({},start,{indent:1}):j===3?{vertical:'middle',horizontal:'left',readingOrder:1,wrapText:true,indent:1}:mid;c.border={bottom:line};if(j===(PM?11:10)){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF4C2'}};c.border={bottom:line,left:line,right:line}}else if(k%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6EC'}};
    if(j>=7&&j<=10)c.numFmt='#,##0.##';if(j>=11)c.numFmt='#,##0.00'});ws.getRow(R).height=Math.max(i.ar.length/34,i.en.length/34)>1?32:21});
  for(let j=8;j<=11;j++)for(let R=A;R<=Z;R++){const c=ws.getCell(R,j),v=c.value&&c.value.result!==undefined?c.value.result:c.value;if(typeof v==='number'&&Number.isInteger(v))c.numFmt='#,##0'}
  const T=Z+1;ws.mergeCells(`A${T}:L${T}`);put('A'+T,tr('إجمالي قيمة الأصناف المسعّرة','Total value of priced items'),{bold:true});const tc=put('M'+T,{formula:`SUM(M${A}:M${Z})`,result:tv},{bold:true},mid);tc.numFmt='#,##0.00';['A','M'].forEach(q=>ws.getCell(q+T).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDFF0DB'}});ws.getRow(T).height=26;
@@ -294,7 +295,48 @@ async function buildStockXls(){
  const sm=f=>ks.reduce((a,k)=>a+f(cat[k]),0);rw(e+1,[tr('الإجمالي','Total'),...[['B',sm(g=>g.n)],['C',sm(g=>g.c)],['D',sm(g=>g.n-g.c)],['E',tv]].map(([q,r])=>({formula:`SUM(${q}2:${q}${e})`,result:r}))],true);w2.getRow(e+1).height=25;
  return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-const saveStockXls=btn=>downloadXls(btn,tr('أصناف مستودع متين ','Mateen warehouse items ')+todayDMY().replace(/\//g,'-')+'.xlsx',buildStockXls);
+const saveStockXls=btn=>{const m=btn.dataset.xm;downloadXls(btn,(m==='price'?tr('أسعار مستودع متين ','Mateen warehouse prices '):tr('أصناف مستودع متين ','Mateen warehouse items '))+todayDMY().replace(/\//g,'-')+'.xlsx',()=>buildStockXls(m))};
+/* ===== رفع Excel: يقرأ العمود الأصفر، ويعرض التغييرات للمراجعة قبل الحفظ ===== */
+const XHEAD={code:['الكود','Code'],stock:['الرصيد الحالي','Balance'],price:['سعر الوحدة','Unit price'],snap:['رصيد وقت التنزيل','Balance at download']};
+const xVal=c=>{let v=c.value;if(v&&typeof v==='object'){if('result' in v||'formula' in v||'sharedFormula' in v)v=v.result;else if(v.richText)v=v.richText.map(r=>r.text).join('');else if('text' in v)v=v.text}return v===undefined?null:v};
+/* يقبل الأرقام العربية والفواصل. يرجع null للفاضي و NaN للي مو رقم */
+const xNum=v=>{if(v===null||v==='')return null;if(typeof v==='number')return v>=0&&v<1e7?Math.round(v*100)/100:NaN;
+ const s=String(v).trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,'');if(s==='')return null;return /^\d+(\.\d+)?$/.test(s)&&+s<1e7?Math.round(+s*100)/100:NaN};
+function readXls(ws,mode){
+ let H=0,col={};
+ for(let r=1;r<=Math.min(15,ws.rowCount)&&!H;r++){const f={};ws.getRow(r).eachCell((c,i)=>{const v=String(xVal(c)||'').trim();for(const k in XHEAD)if(!f[k]&&XHEAD[k].some(h=>v===h||v.startsWith(h+' (')))f[k]=i});if(f.code){H=r;col=f}}
+ if(!H||!col[mode])return null;
+ const out={ch:[],bad:[],moved:[],unk:[],price:0},seen={};
+ for(let r=H+1;r<=ws.rowCount;r++){const row=ws.getRow(r),code=String(xVal(row.getCell(col.code))||'').trim().toUpperCase().replace(/^MTN-/,'');
+  if(!/^[A-Z]{2,5}-\d+$/.test(code))continue;
+  const it=BY_CODE[code],raw=xVal(row.getCell(col[mode]));if(!it){out.unk.push('MTN-'+code);continue}
+  if(seen[code]){out.bad.push([it,tr('مكرر في الملف','Repeated in the file')]);continue}seen[code]=1;
+  if(mode==='stock'&&col.price){const p=xNum(xVal(row.getCell(col.price)));if(p!==null&&p===p&&p!==PRICES[code])out.price++}
+  if(mode==='stock'&&!counted(it)&&/^(غير محسوب|Not counted)$/.test(String(raw).trim()))continue;
+  const v=xNum(raw);if(v===null)continue;if(v!==v){out.bad.push([it,String(raw).slice(0,30)]);continue}
+  if(mode==='price'){const o=PRICES[code];if(o!==v)out.ch.push({it,from:o===undefined?null:o,to:v});continue}
+  const cur=counted(it)?Math.round(balance(code)*100)/100:null,sn=col.snap?xNum(xVal(row.getCell(col.snap))):cur,s0=sn!==sn?null:sn;
+  if(v===s0||v===cur)continue;
+  if(s0!==cur){out.moved.push([it,(s0===null?'—':num(s0))+' ← '+(cur===null?'—':num(cur))]);continue}
+  out.ch.push({it,from:cur,to:v})}
+ return out}
+function pickXls(mode){if(!mayDo('in')){denied('in');return}xlLib().catch(()=>{});
+ const f=document.createElement('input');f.type='file';f.accept='.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';f.id='xlFile';f.hidden=true;document.querySelectorAll('#xlFile').forEach(e=>e.remove());document.body.appendChild(f);
+ f.addEventListener('change',()=>{const x=f.files[0];f.remove();if(x)loadXls(x,mode)});f.click()}
+async function loadXls(file,mode){let r=null;toast(tr('يقرأ الملف…','Reading the file…'));
+ try{await xlLib()}catch(e){toast(tr('تأكد من الإنترنت وجرّب مرة ثانية','Check your connection and try again'));return}
+ try{const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());for(const ws of wb.worksheets){r=readXls(ws,mode);if(r)break}}catch(e){r=0}
+ const pr=mode==='price',ttl=pr?tr('تحديث الأسعار من Excel','Update prices from Excel'):tr('تعديل الأرصدة من Excel','Update stock from Excel');
+ if(!r){modalBox('ivmd xlm',`<h3>${ttl}</h3><p>${r===0?tr('ما قدرنا نفتح الملف. لازم يكون بصيغة xlsx.','Could not open the file. It must be an .xlsx file.'):tr('الملف ما فيه الأعمدة المطلوبة. نزّل الملف من التطبيق وعدّل عليه.','The file does not have the needed columns. Download it from the app and edit that copy.')}</p><div class="lbx"><button type="button" class="btn sec" data-x>${tr('رجوع','Back')}</button></div>`,()=>'');return}
+ const n=r.ch.length,sh=v=>v===null?`<i>${pr?tr('بدون سعر','No price'):tr('غير محسوب','Not counted')}</i>`:`<bdi>${num(v)}</bdi>`,box=(h,a)=>a.length?`<div class="xlw"><b>${h} (${a.length})</b>${a.map(x=>`<div>${x}</div>`).join('')}</div>`:'';
+ modalBox('ivmd xlm',`<h3>${ttl}</h3><p>${n?tr('راجع التغييرات قبل الحفظ. ','Check the changes before saving. ')+`<b>${n}</b> `+tr('صنف بيتغيّر.','items will change.'):tr('ما فيه شيء جديد في الملف، كل الأرقام مثل اللي في التطبيق.','Nothing new in this file, all numbers match the app.')}</p>
+ ${n?`<div class="xll">${r.ch.map(c=>`<div><span><b>${esc(iName(c.it))}</b><em dir="ltr">MTN-${esc(c.it.c)}</em></span><span class="xld">${sh(c.from)}<s aria-hidden="true">←</s><strong><bdi>${num(c.to)}</bdi></strong></span></div>`).join('')}</div>`:''}
+ ${box(tr('تحركت بعد ما نزّلت الملف وما بتتغيّر، نزّل ملف جديد لها','Moved after you downloaded the file and will not change, download a new file for them'),r.moved.map(([i,x])=>esc(iName(i))+' · <bdi>'+esc(x)+'</bdi>'))}
+ ${box(tr('أرقام غير مفهومة وما بتتغيّر','Unreadable numbers, will not change'),r.bad.map(([i,x])=>esc(iName(i))+' · '+esc(x)))}
+ ${box(tr('أكواد مو موجودة في التطبيق','Codes not in the app'),r.unk.map(esc))}
+ ${r.price?`<div class="xlw">${tr('فيه أسعار متغيّرة في الملف. الأسعار ترفعها من تبويب التسعير.','This file also has changed prices. Upload prices from the Pricing tab.')}</div>`:''}
+ ${n?mBtns(tr('حفظ التعديلات','Save changes')+` (${n})`):`<div class="lbx"><button type="button" class="btn sec" data-x>${tr('رجوع','Back')}</button></div>`}`,async()=>{if(!n)return '';const o=await api(pr?{a:'prices',lines:r.ch.map(c=>({c:c.it.c,p:c.to}))}:{a:'stock',lines:r.ch.map(c=>({c:c.it.c,f:c.from,t:c.to}))});S.pbuf='';applyData(o);toast(n+' '+(pr?tr('سعر تحدّث','prices updated'):tr('رصيد تعدّل','balances updated')));render()})}
+const upBtn=m=>mayDo('in')?`<button type="button" class="btn sec xl" data-xup="${m}" aria-label="${tr('رفع Excel','Upload Excel')}" title="${tr('رفع Excel','Upload Excel')}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg> <span>${tr('رفع Excel','Upload Excel')}</span></button>`:'';
 function xlPrep(){xlLib().catch(()=>{});if(!DLP&&window.claude&&claude.use)DLP=claude.use('downloads').catch(()=>null)}
 async function downloadXls(btn,fname,make){
  if(btn.disabled)return;btn.disabled=true;const sp=btn.querySelector('span'),o=sp.textContent;sp.textContent=tr('يجهّز…','Preparing…');
@@ -397,7 +439,7 @@ async function api(o){
  if(!r.ok){if(r.err==='login'&&ME)signOut(tr('انتهى الدخول، اكتب رمزك من جديد.','Session ended, enter your code again.'));throw r}
  return r}
 function apiMsg(e){const i=e&&e.info,n=i&&BY_CODE[i]?iName(BY_CODE[i])+': ':'';
- return ({net:tr('انقطع الاتصال. تأكد من النت وجرّب مرة ثانية، وما بتتكرر الفاتورة.','Connection lost. Check the internet and try again, the invoice will not repeat.'),no_api:tr('الربط لسه ما اكتمل.','Not connected yet.'),wrong_pin:t('wrongPin'),locked:tr('محاولات كثيرة غلط. جرّب بعد '+i+' دقيقة.','Too many wrong tries. Try again in '+i+' min.'),busy:tr('فيه أحد يحفظ الحين، جرّب بعد لحظة.','Someone else is saving, try again in a moment.'),login:tr('اكتب رمزك من جديد.','Enter your code again.'),not_allowed:tr('ما عندك صلاحية.','You do not have permission.'),over:n+tr('الموجود أقل من الكمية المطلوبة.','not enough in stock.'),used:n+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.'),exists:tr('فيه صنف بنفس الاسم.','An item with this name exists.'),pin:i})[e&&e.err]||tr('صار خطأ، جرّب مرة ثانية.','Something went wrong, try again.')}
+ return ({net:tr('انقطع الاتصال. تأكد من النت وجرّب مرة ثانية، وما بتتكرر الفاتورة.','Connection lost. Check the internet and try again, the invoice will not repeat.'),no_api:tr('الربط لسه ما اكتمل.','Not connected yet.'),wrong_pin:t('wrongPin'),locked:tr('محاولات كثيرة غلط. جرّب بعد '+i+' دقيقة.','Too many wrong tries. Try again in '+i+' min.'),busy:tr('فيه أحد يحفظ الحين، جرّب بعد لحظة.','Someone else is saving, try again in a moment.'),login:tr('اكتب رمزك من جديد.','Enter your code again.'),moved:n+tr('الرصيد تحرك من وقت المراجعة، فما انحفظ شيء. ارفع الملف مرة ثانية.','the balance moved since the review, so nothing was saved. Upload the file again.'),not_allowed:tr('ما عندك صلاحية.','You do not have permission.'),over:n+tr('الموجود أقل من الكمية المطلوبة.','not enough in stock.'),used:n+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.'),exists:tr('فيه صنف بنفس الاسم.','An item with this name exists.'),pin:i})[e&&e.err]||tr('صار خطأ، جرّب مرة ثانية.','Something went wrong, try again.')}
 function applyData(o,cached){
  ITEMS.length=0;for(const k in BY_CODE)delete BY_CODE[k];PRICES={};
  o.items.forEach(i=>{ITEMS.push(i);BY_CODE[i.c]=i;if(i.p!==null&&i.p!==undefined)PRICES[i.c]=i.p});
@@ -514,11 +556,11 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  if(q('[data-ivok]')){ivConfirm();return}
  if(b=q('[data-ivcancel]'))ivCancel(b.dataset.ivcancel)});
 V.stock=()=>{
- if(S.tab==='items')setTimeout(xlPrep);
+ if(S.tab==='items'||S.tab==='price')setTimeout(xlPrep);
  const tabs=[['items','tabItems'],['cats','tabCats'],['shelves','tabShelves'],['labels','tabLabels'],['price','tabPrice']];
  return `
  <div class="ph"><div><h1 class="pt">${t('stockGuide')}</h1><p class="sub">${ITEMS.length} ${t('itemsN')}</p></div>
- <div class="phb">${S.tab==='items'?`<button class="btn sec xl" id="btnXlsAll" aria-label="${tr('تنزيل الأصناف Excel','Download items as Excel')}"><img src="assets/excel-icon.png" alt="" width="25" height="24"> <span>${tr('تنزيل الأصناف Excel','Download items as Excel')}</span></button>`:''}${S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div></div>
+ <div class="phb">${S.tab==='items'||S.tab==='price'?`<button type="button" class="btn sec xl" id="btnXlsAll" data-xm="${S.tab==='price'?'price':'stock'}" aria-label="${tr('تنزيل Excel','Download Excel')}" title="${tr('تنزيل Excel','Download Excel')}"><img src="assets/excel-icon.png" alt="" width="25" height="24"> <span>${tr('تنزيل Excel','Download Excel')}</span></button>${upBtn(S.tab==='price'?'price':'stock')}`:''}${S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div></div>
  <div class="seg">${tabs.map(([v,k])=>`<button data-tab="${v}" class="${S.tab===v?'on':''}">${t(k)}</button>`).join('')}</div>
  ${S.tab==='items'?stItems():S.tab==='shelves'?stShelves():S.tab==='cats'?stCats():S.tab==='labels'?stLabels():stPrice()}`;
 };
@@ -862,6 +904,7 @@ document.addEventListener('click',e=>{
  const itr=e.target.closest('[data-item]');if(itr){go('item',{item:itr.dataset.item});return}
  const xb=e.target.closest('#btnXls');if(xb){downloadXls(xb);return}
  const xs=e.target.closest('#btnXlsAll');if(xs){saveStockXls(xs);return}
+ const xu=e.target.closest('[data-xup]');if(xu){pickXls(xu.dataset.xup);return}
  if(e.target.closest('#btnPrintInv')){printInvoice();return}
  if(e.target.closest('#btnPrint')){const dc=document.querySelector('#main');popPrint('<div id="app"><div style="max-width:720px;margin:0 auto">'+(dc?snapHTML(dc):'')+'</div></div>','.tshell,.bnav,.docbtns,#labels{display:none!important}body{background:#fff;padding:20px}','print-doc');return}
  const sk=e.target.closest('[data-stk]');if(sk){printLabels(sk.dataset.stk);return}

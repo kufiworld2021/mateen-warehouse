@@ -2,7 +2,7 @@
  * مستودع متين: الربط بين التطبيق والشيت الخاص.
  * ينلصق داخل Apps Script المرتبط بالشيت. ما فيه رموز ولا أسرار: الرموز تنحفظ مشفّرة في إعدادات السكربت.
  */
-var TAB = { items: 'الأصناف', moves: 'الحركات' };
+var TAB = { items: 'الأصناف', moves: 'الحركات', adj: 'تعديلات الجرد' };
 var ITEM_COLS = 8;   // الكود، الاسم بالعربي، الاسم بالإنجليزي، التصنيف، الرف، الوحدة، رصيد البداية، السعر
 var MOVE_COLS = 17;  // آخر عمود رقم الطلب، يمنع تكرار الفاتورة لو انقطع النت
 var USERS = { radwan: { can: ['in', 'out'] }, nawas: { can: ['in', 'out'] }, ammar: { can: ['out'] } };
@@ -30,6 +30,8 @@ function route_(r) {
     case 'cancel': return cancel_(u, r);
     case 'item': return item_(u, r);
     case 'price': return price_(u, r);
+    case 'prices': return prices_(u, r);
+    case 'stock': return stock_(u, r);
     case 'pin': return changePin_(u, r);
     case 'logout': props_().deleteProperty('t_' + sha_(r.token)); return { ok: true };
   }
@@ -167,6 +169,35 @@ function price_(u, r) {
   if (at < 0) fail_('bad_item');
   SpreadsheetApp.getActive().getSheetByName(TAB.items).getRange(at + 2, 8).setValue(v);
   return all_(u);
+}
+
+/* رفع Excel: كل الأسطر تنحفظ مع بعض أو ما ينحفظ شيء */
+function bulk_(u, r, fn) {
+  can_(u, 'in');
+  var raw = rows_(TAB.items, ITEM_COLS), at = {}, seen = {}, ls = r.lines || [];
+  raw.forEach(function (x, i) { if (x[0]) at[String(x[0])] = i; });
+  if (!ls.length || ls.length > 2000) fail_('empty');
+  ls.forEach(function (l) { if (at[l.c] === undefined || seen[l.c]) fail_('bad_item', l.c); seen[l.c] = 1; fn(raw[at[l.c]], l); });
+  return raw;
+}
+function num_(v, c) { var n = typeof v === 'number' ? Math.round(v * 100) / 100 : NaN; if (!(n >= 0 && n < 1e7)) fail_('bad_qty', c); return n; }
+function column_(n, raw) { SpreadsheetApp.getActive().getSheetByName(TAB.items).getRange(2, n, raw.length, 1).setValues(raw.map(function (x) { return [x[n - 1]]; })); }
+function prices_(u, r) {
+  var raw = bulk_(u, r, function (x, l) { x[7] = num_(l.p, l.c); });
+  column_(8, raw); return all_(u);
+}
+/* الرصيد الجديد من الجرد. لو الصنف تحرك من وقت المراجعة نوقف وما نحفظ شيء */
+function stock_(u, r) {
+  var moves = moves_(), items = items_(), d = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), tm = Utilities.formatDate(new Date(), TZ, 'HH:mm'), log = [];
+  var raw = bulk_(u, r, function (x, l) {
+    var to = num_(l.t, l.c), has = x[6] !== '', now = Math.round(balance_(l.c, items, moves) * 100) / 100;
+    if ((has ? now : null) !== (l.f === undefined ? null : l.f)) fail_('moved', l.c);
+    x[6] = Math.round((to - (now - (has ? Number(x[6]) : 0))) * 100) / 100;
+    log.push([d, tm, l.c, safe_(String(x[1])), has ? now : 'غير محسوب', to, NAMES[u]]);
+  });
+  var ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(TAB.adj)) { ss.insertSheet(TAB.adj); append_(TAB.adj, [['التاريخ', 'الوقت', 'كود الصنف', 'الصنف', 'من', 'إلى', 'عدّلها']]); }
+  append_(TAB.adj, log); column_(7, raw); return all_(u);
 }
 
 /* ===== قائمة الشيت: تعيين الرموز ===== */

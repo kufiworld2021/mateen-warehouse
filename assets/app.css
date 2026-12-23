@@ -599,3 +599,11 @@ button.snm{width:100%;border-radius:14px;padding:10px 4px 8px}button.snm:hover{b
 /* أزرار دليل المخزون */
 .phb{display:flex;gap:10px;flex-wrap:wrap}.phb .xl{color:#207146}.phb .xl img{height:24px;width:auto;flex:none}.phb .xl:disabled{opacity:.6}
 @media(max-width:900px){.phb{flex:none;flex-wrap:nowrap;gap:8px}.phb .xl{width:48px;height:48px;min-height:0;padding:0;justify-content:center;flex:none}.phb .xl span{display:none}}
+
+/* مراجعة ملف Excel قبل الحفظ */
+.xlm .box{width:min(560px,100%)}.xlm p b{color:var(--ink)}
+.xll{max-height:44dvh;overflow:auto;border:1px solid #DFE4CF;border-radius:14px;margin-bottom:12px}
+.xll>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #EBEEE0}.xll>div:last-child{border:0}
+.xll b{display:block;font-size:14px;overflow-wrap:anywhere}.xll em{display:block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--accent);text-align:start}html[dir=rtl] .xll em{text-align:right}
+.xld{display:flex;align-items:center;gap:8px;flex:none;font-weight:600;color:#6B7357;font-size:14px}.xld i{font-style:normal;font-size:12px}.xld s{text-decoration:none}html[dir=ltr] .xld s{transform:scaleX(-1)}.xld strong{color:#2F4A12;background:#DFF0DB;border-radius:9px;padding:5px 10px;font-size:15px}
+.xlw{background:#FBF3DC;color:#6A4B00;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:13px;line-height:1.7;max-height:22dvh;overflow:auto}.xlw b{display:block}
