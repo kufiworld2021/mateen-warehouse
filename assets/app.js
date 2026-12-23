@@ -274,7 +274,7 @@ async function buildStockXls(){
  const put=(a,v,f,al)=>{const c=ws.getCell(a);c.value=v;c.font=Object.assign({name:F,size:11,color:{argb:INK}},f);c.alignment=al||start;return c};
  const n0=new Date(),H0=4,N=ITEMS.length,A=H0+1,Z=H0+N,un=tr('غير محسوب','Not counted');
  ws.mergeCells('A1:G1');put('A1',tr('مستودع متين · دليل المخزون','Mateen Warehouse · Stock list'),{size:18,bold:true},Object.assign({},start,{wrapText:false}));ws.getRow(1).height=32;
- ws.mergeCells('A2:G2');put('A2',N+' '+t('itemsN')+' · '+t('issuedAt')+': '+todayDMY()+' '+fmtT(nowHM()),{color:{argb:MUT}},Object.assign({},start,{wrapText:false}));
+ ws.mergeCells('A2:G2');put('A2',t('issuedAt')+': '+todayDMY(),{color:{argb:MUT}},Object.assign({},start,{wrapText:false}));
  try{const b=await (await fetch('assets/logo-mark.png')).arrayBuffer();ws.addImage(wb.addImage({buffer:b,extension:'png'}),{tl:{col:12.3,row:.1},ext:{width:58,height:58}})}catch(e){}
  cols.forEach((h,i)=>{const c=ws.getCell(H0,i+1);c.value=h[0];c.font={name:F,size:11,bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:G}};c.alignment={vertical:'middle',horizontal:'center',wrapText:true}});ws.getRow(H0).height=30;
  const io={};MOVES.forEach(m=>{if(m.x)return;const o=io[m.code]=io[m.code]||{in:0,out:0};o[m.t]+=m.qty});
@@ -282,7 +282,7 @@ async function buildStockXls(){
  ITEMS.forEach((i,k)=>{const R=A+k,o=io[i.c]||{in:0,out:0},cn=counted(i),b=cn?i.q+o.in-o.out:un,p=PRICES[i.c],val=cn&&p!==undefined?b*p:'';if(val!=='')tv+=val;
   const g=cat[i.k]=cat[i.k]||{n:0,c:0,v:0};g.n++;if(cn)g.c++;if(val!=='')g.v+=val;
   [k+1,'MTN-'+i.c,i.ar,i.en,iCat(i.k),i.sh||'—',i.u&&i.u!=='—'?iUnit(i.u):'—',cn?i.q:null,o.in,o.out,{formula:`IF(H${R}="","${un}",H${R}+I${R}-J${R})`,result:b},p===undefined?null:p,{formula:`IF(OR(H${R}="",L${R}=""),"",K${R}*L${R})`,result:val}].forEach((v,j)=>{const c=ws.getCell(R,j+1);c.value=v;
-   c.font={name:F,size:11,bold:j===10||j===2,color:{argb:j===10&&!cn?'FFB4532A':j===0?MUT:INK}};c.alignment=j===2||j===4?start:j===3?{vertical:'middle',horizontal:'left',readingOrder:1,wrapText:true}:mid;c.border={bottom:line};if(k%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6EC'}};
+   c.font={name:F,size:11,bold:j===10||j===2,color:{argb:j===10&&!cn?'FFB4532A':j===0?MUT:INK}};c.alignment=j===2?start:j===4?Object.assign({},start,{indent:1}):j===3?{vertical:'middle',horizontal:'left',readingOrder:1,wrapText:true,indent:1}:mid;c.border={bottom:line};if(k%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF4F6EC'}};
    if(j>=7&&j<=10)c.numFmt='#,##0.##';if(j>=11)c.numFmt='#,##0.00'});ws.getRow(R).height=Math.max(i.ar.length/34,i.en.length/34)>1?32:21});
  for(let j=8;j<=11;j++)for(let R=A;R<=Z;R++){const c=ws.getCell(R,j),v=c.value&&c.value.result!==undefined?c.value.result:c.value;if(typeof v==='number'&&Number.isInteger(v))c.numFmt='#,##0'}
  const T=Z+1;ws.mergeCells(`A${T}:L${T}`);put('A'+T,tr('إجمالي قيمة الأصناف المسعّرة','Total value of priced items'),{bold:true});const tc=put('M'+T,{formula:`SUM(M${A}:M${Z})`,result:tv},{bold:true},mid);tc.numFmt='#,##0.00';['A','M'].forEach(q=>ws.getCell(q+T).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDFF0DB'}});ws.getRow(T).height=26;
