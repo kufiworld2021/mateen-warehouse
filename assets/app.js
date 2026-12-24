@@ -988,17 +988,21 @@ function snapHTML(root){
  cl.querySelectorAll('img').forEach(im=>{if(!im.getAttribute('src'))im.remove()});
  return cl.innerHTML;
 }
-function popPrint(body,extraCss,bodyCls){
- let w=null;try{w=window.open('','_blank')}catch(e){w=null}
+/* نطبع من إطار مخفي داخل الصفحة بدون تبويب جديد. الجوال، أو لو المتصفح منعها، نرجع للتبويب */
+let PFR=null;
+function popPrint(body,extraCss,bodyCls,tab){
+ let w=null;const mob=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+ if(!tab&&!mob){try{if(PFR)PFR.remove();PFR=document.createElement('iframe');PFR.setAttribute('aria-hidden','true');PFR.tabIndex=-1;PFR.style.cssText='position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;visibility:hidden';document.body.appendChild(PFR);w=PFR.contentWindow;if(!w.document)w=null}catch(e){w=null}}
+ const fr=!!w;if(!w)try{w=window.open('','_blank')}catch(e){w=null}
  if(!w){try{window.print()}catch(e){}return}
  /* نص التنسيق ينكتب داخل صفحة الطباعة عشان ما ننتظر تحميله */
  const heads=[...document.querySelectorAll('style,link[rel="stylesheet"]')].map(n=>{if(n.tagName==='LINK'){try{const c=[...n.sheet.cssRules].map(r=>r.cssText).join('\n').replace(/<\//g,'<\\/');if(c)return '<style'+(n.media?' media="'+n.media+'"':'')+'>'+c+'</style>'}catch(e){}}return n.outerHTML}).join('');
  w.document.write('<!DOCTYPE html><html lang="'+L+'" dir="'+(L==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><base href="'+location.href+'">'+heads+'<style>'+(extraCss||'')+'</style></head><body class="'+(bodyCls||'')+'">'+body+'</body></html>');
- w.document.close();w.focus();
+ w.document.close();if(!fr)w.focus();
  /* ننتظر الخط والصور قبل الطباعة */
  const t0=Date.now();(function go(){const d=w.document;
   if(d.readyState!=='complete'&&Date.now()-t0<5000){setTimeout(go,120);return}
-  const p=()=>setTimeout(()=>{try{w.print()}catch(e){}},350);
+  const p=()=>setTimeout(()=>{let ok=!fr;try{if(fr)w.addEventListener('beforeprint',()=>{ok=true});w.focus();w.print()}catch(e){}if(!ok)popPrint(body,extraCss,bodyCls,true)},fr?120:350);
   Promise.race([d.fonts?d.fonts.ready:0,new Promise(k=>setTimeout(k,2500))]).then(p,p)})();
 }
 /* فاتورة 100×150 ملم بالطول لطابعة الملصقات (Zebra GK420t): أسود فقط، وتنقسم على أكثر من ملصق لو كثرت الأصناف */
