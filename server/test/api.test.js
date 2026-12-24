@@ -38,6 +38,15 @@ r=S([{c:'ACC-001',f:101,t:50},{c:'TST-001',f:null,t:7}]);ok(r.ok&&r.items[0].q==
 ok(inv(A.token,'out',[{c:'ACC-001',q:51}]).err==='over'&&S([{c:'TST-001',f:null,t:7}]).err==='moved')}
 {T['سلاسل الباركود']=mk([['h'],['PMF','بلاستيك','Plastic','A2',150]]);const C=(codes,tk=N.token)=>post({a:'count',token:tk,codes});r=C(['PMF-001','PMF-002','PMF-001','PMF-151','PMF-000','XX-001','=1']);ok(r.added===2&&r.bad.length===4&&r.counts.length===2&&r.counts[0].by==='nawas'&&r.series[0].n===150);
 r=C(['PMF-002','PMF-150']);ok(r.added===1&&r.counts.length===3&&T['جرد المسح'].d.length===4);ok(C(['PMF-003'],A.token).err==='not_allowed'&&C([]).err==='empty');const b0=r.items[0].q;ok(post({a:'sync',token:N.token}).items[0].q===b0)}
+{const L=(lines,tk=N.token)=>post({a:'places',token:tk,lines}),I=c=>r.items.find(i=>i.c===c);
+r=L([{p:'A2',c:'HNG-001',q:3,u:'كرتون',n:200},{p:'P4',c:'HNG-001',q:5,u:'كرتون'}]);ok(r.ok&&r.places.length===2&&I('HNG-001').q===8&&I('HNG-001').sh==='A2'&&I('HNG-001').u==='كرتون'&&r.places[0].n===200&&r.places[0].by==='nawas',JSON.stringify(r).slice(0,300));
+r=L([{p:'A2',c:'HNG-001',q:4,u:'كيس'}]);ok(r.places.length===2&&I('HNG-001').q===9&&r.places[1].u==='كيس');
+ok(inv(A.token,'out',[{c:'HNG-001',q:2}]).ok);r=L([{p:'P4',c:'HNG-001',q:null}]);ok(r.places.length===1&&I('HNG-001').q===6);ok(r.moves.at(-1).code==='HNG-001','balance now 4 after a 2 issue');
+ok(inv(A.token,'out',[{c:'HNG-001',q:5}]).err==='over');
+r=L([{p:'P7',c:'HNG-002',q:1.5,u:'رول'}]);ok(I('HNG-002').sh==='—'&&r.places.find(x=>x.c==='HNG-002').p==='P7');
+ok(L([{p:'P4',c:'HNG-001',q:null},{p:'A2',c:'HNG-001',q:null},{p:'P7',c:'HNG-002',q:null}]).places.length===0);
+ok(L([{p:'A4',c:'HNG-001',q:1,u:'x'}]).err==='bad_request'&&L([{p:'P0',c:'HNG-001',q:1,u:'x'}]).err==='bad_request'&&L([{p:'A1',c:'NO',q:1,u:'x'}]).err==='bad_item'&&L([{p:'A1',c:'HNG-001',q:0,u:'x'}]).err==='bad_qty'&&L([{p:'A1',c:'HNG-001',q:1,u:'x'}],A.token).err==='not_allowed'&&L([]).err==='empty');
+T['سلاسل الباركود'].d[1][5]='HNG-003';r=post({a:'count',token:N.token,codes:['PMF-010']});ok(r.added===1&&I('HNG-003').q===4&&I('HNG-003').sh==='A2'&&I('HNG-003').u==='كيس',JSON.stringify(I('HNG-003')))}
 ok(post({a:'pin',token:A.token,old:'111112',pin:'552901'}).err==='wrong_pin'&&post({a:'pin',token:A.token,old:'730264',pin:'481920'}).err==='pin');
 {const A2=post({a:'login',pin:'730264'}),q=post({a:'pin',token:A.token,old:'730264',pin:'552901'});ok(q.ok&&post({a:'sync',token:q.token}).ok&&post({a:'sync',token:A2.token}).err==='login'&&post({a:'login',pin:'552901'}).user==='ammar'&&post({a:'login',pin:'730264'}).err==='wrong_pin');P['fails']&&delete P['fails'];A.token=q.token}
 ok(post({a:'logout',token:A.token}).ok&&post({a:'sync',token:A.token}).err==='login');

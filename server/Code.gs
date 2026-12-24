@@ -2,7 +2,7 @@
  * مستودع متين: الربط بين التطبيق والشيت الخاص.
  * ينلصق داخل Apps Script المرتبط بالشيت. ما فيه رموز ولا أسرار: الرموز تنحفظ مشفّرة في إعدادات السكربت.
  */
-var TAB = { items: 'الأصناف', moves: 'الحركات', adj: 'تعديلات الجرد', ser: 'سلاسل الباركود', cnt: 'جرد المسح' };
+var TAB = { items: 'الأصناف', moves: 'الحركات', adj: 'تعديلات الجرد', ser: 'سلاسل الباركود', cnt: 'جرد المسح', plc: 'جرد الأماكن' };
 var ITEM_COLS = 8;   // الكود، الاسم بالعربي، الاسم بالإنجليزي، التصنيف، الرف، الوحدة، رصيد البداية، السعر
 var MOVE_COLS = 17;  // آخر عمود رقم الطلب، يمنع تكرار الفاتورة لو انقطع النت
 var USERS = { radwan: { can: ['in', 'out'] }, nawas: { can: ['in', 'out'] }, ammar: { can: ['out'] } };
@@ -33,6 +33,7 @@ function route_(r) {
     case 'prices': return prices_(u, r);
     case 'stock': return stock_(u, r);
     case 'count': return count_(u, r);
+    case 'places': return places_(u, r);
     case 'pin': return changePin_(u, r);
     case 'logout': props_().deleteProperty('t_' + sha_(r.token)); return { ok: true };
   }
@@ -100,7 +101,7 @@ function moves_() {
 }
 function all_(u) {
   return { ok: true, user: u, items: items_(), moves: moves_().map(function (m) { delete m.rid; return m; }),
-    series: series_(), counts: counts_() };
+    series: series_(), counts: counts_(), places: placeRows_().map(function (x) { return { p: x[0], c: x[1], q: x[3], u: x[4], n: x[5], date: x[6], tm: x[7], by: key_(x[8]) }; }) };
 }
 function balance_(code, items, moves) {
   var it = items.filter(function (i) { return i.c === code; })[0], b = it.q || 0;
@@ -109,8 +110,8 @@ function balance_(code, items, moves) {
 }
 
 /* ===== الجرد بالمسح: كل كيس له باركود تسلسلي، وينحسب مرة وحدة. ما يغيّر الأرصدة ===== */
-function series_() {   // بداية الكود، الاسم بالعربي، الاسم بالإنجليزي، الرف، آخر رقم
-  return rows_(TAB.ser, 5).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0 }; });
+function series_() {   // بداية الكود، الاسم بالعربي، الاسم بالإنجليزي، الرف، آخر رقم، كود الصنف في المخزون
+  return rows_(TAB.ser, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0, it: String(x[5] || '') }; });
 }
 function counts_() {
   return rows_(TAB.cnt, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), date: iso_(x[3]), tm: String(x[4]), by: key_(x[5]) }; });
@@ -132,8 +133,68 @@ function count_(u, r) {
     var ss = SpreadsheetApp.getActive();
     if (!ss.getSheetByName(TAB.cnt)) { ss.insertSheet(TAB.cnt); append_(TAB.cnt, [['الكود', 'الصنف', 'الرف', 'التاريخ', 'الوقت', 'جردها']]); }
     append_(TAB.cnt, rows);
+    /* عدد الأكياس الممسوحة يصير هو كمية الصنف على رفّه */
+    var known = {}; items_().forEach(function (i) { known[i.c] = 1; });
+    var put = ser.filter(function (s) { return known[s.it] && PLACE.test(s.sh) && rows.some(function (x) { return x[0].indexOf(s.c + '-') === 0; }); }).map(function (s) {
+      return { p: s.sh, c: s.it, u: 'كيس', n: 0, q: Object.keys(have).filter(function (c) { return c.indexOf(s.c + '-') === 0; }).length };
+    });
+    if (put.length) setPlaces_(u, put);
   }
   var o = all_(u); o.added = rows.length; o.bad = bad; return o;
+}
+
+/* ===== جرد الأماكن: كل صنف وعدده على كل رف أو طبلية. مجموع الأماكن هو رصيد الصنف ===== */
+var PLACE = /^([A-OQ-Z][1-3]|P[1-9]\d?)$/;
+function placeRows_() {   // المكان، كود الصنف، الصنف، العدد، الوحدة، كم في الواحد، التاريخ، الوقت، جردها
+  return rows_(TAB.plc, 9).filter(function (x) { return x[0]; }).map(function (x) {
+    var d = iso_(x[6]).split('-');
+    return [String(x[0]), String(x[1]), String(x[2]), Number(x[3]), String(x[4]), Number(x[5]) || 0, d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : String(x[6]), x[7] instanceof Date ? Utilities.formatDate(x[7], TZ, 'HH:mm') : String(x[7]), String(x[8])];
+  });
+}
+function places_(u, r) {
+  can_(u, 'in');
+  var ls = r.lines || [], known = {};
+  if (!ls.length || ls.length > 500) fail_('empty');
+  items_().forEach(function (i) { known[i.c] = 1; });
+  setPlaces_(u, ls.map(function (l) {
+    var c = String(l.c), p = String(l.p);
+    if (!known[c]) fail_('bad_item', c);
+    if (!PLACE.test(p)) fail_('bad_request');
+    if (l.q === null) return { p: p, c: c, q: null };
+    var q = num_(l.q, c), un = txt_(l.u, 20);
+    if (!(q > 0) || !un) fail_('bad_qty', c);
+    return { p: p, c: c, q: q, u: un, n: l.n ? num_(l.n, c) : 0 };
+  }));
+  return all_(u);
+}
+function setPlaces_(u, ls) {
+  var ss = SpreadsheetApp.getActive(), d = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), tm = Utilities.formatDate(new Date(), TZ, 'HH:mm');
+  if (!ss.getSheetByName(TAB.plc)) { ss.insertSheet(TAB.plc); append_(TAB.plc, [['المكان', 'كود الصنف', 'الصنف', 'العدد', 'الوحدة', 'كم في الواحد', 'التاريخ', 'الوقت', 'جردها']]); }
+  var raw = rows_(TAB.items, ITEM_COLS), at = {}, old = placeRows_(), rows = old.slice(), hit = {}, moves = moves_(), items = items_(), log = [];
+  raw.forEach(function (x, i) { if (x[0]) at[String(x[0])] = i; });
+  ls.forEach(function (l) {
+    hit[l.c] = 1;
+    var i = -1; rows.forEach(function (x, k) { if (x[0] === l.p && x[1] === l.c) i = k; });
+    if (l.q === null) { if (i >= 0) rows.splice(i, 1); return; }
+    var row = [l.p, l.c, String(raw[at[l.c]][1]), l.q, l.u, l.n, d, tm, NAMES[u]];
+    if (i >= 0) rows[i] = row; else rows.push(row);
+    rows.forEach(function (x) { if (x[1] === l.c) x[4] = l.u; });          // وحدة الصنف وحدة في كل أماكنه
+  });
+  for (var c in hit) {
+    var mine = rows.filter(function (x) { return x[1] === c; }), x = raw[at[c]], has = x[6] !== '', now = Math.round(balance_(c, items, moves) * 100) / 100;
+    var sum = 0; mine.forEach(function (m) { sum += m[3]; }); sum = Math.round(sum * 100) / 100;
+    var shelf = mine.filter(function (m) { return m[0].charAt(0) !== 'P'; }).sort(function (a, b) { return b[3] - a[3]; })[0];
+    x[6] = Math.round((sum - (now - (has ? Number(x[6]) : 0))) * 100) / 100;
+    if (mine.length) { x[4] = shelf ? shelf[0] : '—'; x[5] = mine[0][4]; }
+    log.push([d, tm, c, safe_(String(x[1])), has ? now : 'غير محسوب', sum, NAMES[u]]);
+  }
+  var s = ss.getSheetByName(TAB.plc), need = rows.length + 1 - s.getMaxRows();
+  if (need > 0) s.insertRowsAfter(s.getMaxRows(), need + 50);
+  var blank = ['', '', '', '', '', '', '', '', ''], out = rows.map(function (x) { return x.map(function (v) { return typeof v === 'string' ? safe_(v) : v; }); });
+  while (out.length < old.length) out.push(blank);
+  if (out.length) s.getRange(2, 1, out.length, 9).setValues(out);
+  if (!ss.getSheetByName(TAB.adj)) { ss.insertSheet(TAB.adj); append_(TAB.adj, [['التاريخ', 'الوقت', 'كود الصنف', 'الصنف', 'من', 'إلى', 'عدّلها']]); }
+  append_(TAB.adj, log); column_(5, raw); column_(6, raw); column_(7, raw);
 }
 
 /* ===== الفواتير ===== */

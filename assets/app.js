@@ -441,16 +441,54 @@ async function cntPush(){const q=load(K_CQ,[]);if(!q.length||cntBusy||!ME||!TOKE
  S.cerr='';cntBusy=false;cntShow();if(load(K_CQ,[]).length)cntPush()}
 const cntShow=()=>{if(S.page==='stock'&&S.tab==='count')render()};
 addEventListener('online',cntPush);
-function stCount(){const q=load(K_CQ,[]);
- if(!SERIES.length)return `<div class="card cntc"><h2>${tr('الجرد بالمسح','Count by scanning')}</h2><p>${tr('ما فيه أصناف عليها باركود تسلسلي للحين.','No items with serial barcodes yet.')}</p></div>`;
- return `${q.length?`<div class="cntw" role="status"><b>${q.length} ${tr('ممسوح محفوظ بالجوال ولسه ما راح للشيت.','scanned, saved on this phone and not sent yet.')}</b>${S.cerr?`<span>${esc(S.cerr)}</span>`:''}<button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
- <div class="cntg">${SERIES.map(s=>{const h=cntAll(s.c),n=h.size,miss=[];for(let i=1;i<=s.n;i++){const c=s.c+'-'+String(i).padStart(3,'0');if(!h.has(c))miss.push(i)}
+/* ===== جرد الأماكن: مكان ثم صنف ثم عدد. ينحفظ بالجوال أول ثم يروح للشيت ===== */
+const K_PQ='mtnw_placeq',K_CPL='mtnw_place',PLRE=/^([A-OQ-Z][1-3]|P[1-9]\d?)$/;let PLACES=[],plBusy=false;
+const cPl=()=>{const p=load(K_CPL,'');return PLRE.test(p)?p:''},isPal=p=>p[0]==='P';
+/* اللي بالشيت، وفوقه اللي لسه ما انرسل */
+const plRows=()=>{const m=new Map(PLACES.map(x=>[x.p+'|'+x.c,x]));load(K_PQ,[]).forEach(x=>{const k=x.p+'|'+x.c;x.q===null?m.delete(k):m.set(k,x)});return [...m.values()].filter(x=>BY_CODE[x.c])};
+const plWhere=p=>isPal(p)?tr('طبلية','Pallet'):tr('ستاند '+p[0],'Stand '+p[0])+' · '+[tr('فوق','Top'),tr('وسط','Middle'),tr('تحت','Bottom')][p[1]-1];
+const plOf=c=>plRows().filter(x=>x.c===c);
+function plSet(p){save(K_CPL,p);if(S.page==='stock'&&S.tab==='count')render()}
+function plSave(x){const q=load(K_PQ,[]);q.push({...x,id:Date.now()+Math.random()});save(K_PQ,q);clearTimeout(plSave.t);plSave.t=setTimeout(plPush,600);cntShow()}
+async function plPush(){const q=load(K_PQ,[]);if(!q.length||plBusy||!ME||!TOKEN)return;plBusy=true;S.cerr='';
+ try{const o=await api({a:'places',lines:q.slice(0,200).map(x=>({p:x.p,c:x.c,q:x.q,u:x.u,n:x.n||0}))}),sent=new Set(q.slice(0,200).map(x=>x.id));save(K_PQ,load(K_PQ,[]).filter(x=>!sent.has(x.id)));applyData(o)}
+ catch(e){S.cerr=e&&e.err==='net'?tr('ما فيه نت الحين. بيروح لحاله أول ما يرجع.','No internet now. It will be sent when it is back.'):apiMsg(e);plBusy=false;cntShow();return}
+ plBusy=false;cntShow();if(load(K_PQ,[]).length)plPush()}
+addEventListener('online',plPush);
+/* اختيار المكان */
+function plPick(then){const n={};plRows().forEach(x=>n[x.p]=(n[x.p]||0)+1);const cur=cPl(),bt=p=>`<button type="button" data-pp="${p}" class="${p===cur?'on':''}" aria-pressed="${p===cur}"><b dir="ltr">${p}</b>${n[p]?`<small>${n[p]}</small>`:''}</button>`;
+ const w=modalBox('ivmd ppk',`<h3>${tr('وين أنت الحين؟','Where are you now?')}</h3><p>${tr('اختر الرف أو الطبلية، أو امسح ملصقها.','Pick the shelf or pallet, or scan its label.')}</p><h4>${tr('الأرفف','ROFF')}</h4><div class="ppg s3">${'ABCDEFGH'.split('').map(l=>[1,2,3].map(k=>bt(l+k)).join('')).join('')}</div><h4>${tr('الطبالي','Pallets')}</h4><div class="ppg">${Array.from({length:Math.max(12,...plRows().filter(x=>isPal(x.p)).map(x=>+x.p.slice(1)))},(_,i)=>bt('P'+(i+1))).join('')}</div><div class="lbx"><button type="button" class="btn sec" data-x>${tr('رجوع','Back')}</button></div>`,()=>'');
+ w.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(b){plSet(b.dataset.pp);w.querySelector('[data-x]').click();then&&then()}})}
+/* العدد */
+const CU=['كرتون','كيس','حبة','قطعة','علبة','رول','طقم','جوز'],toNum=v=>{const s=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').trim();return /^\d+(\.\d+)?$/.test(s)?Math.round(+s*100)/100:NaN};
+function plQty(c,again){const p=cPl(),it=BY_CODE[c];if(!it)return;if(!p){plPick(()=>plQty(c,again));return}
+ const all=plOf(c),me=all.find(x=>x.p===p),oth=all.filter(x=>x.p!==p),u0=me?me.u:oth.length?oth[0].u:it.u&&it.u!=='—'?it.u:'كرتون',us=[...new Set([u0,...CU])];
+ const w=modalBox('ivmd pqty',`<div class="pqh"><b class="rkb" dir="ltr">${esc(p)}</b><div><h3>${esc(iName(it))}</h3><em dir="ltr">MTN-${esc(c)}</em></div></div>
+ ${me?`<p class="pqn">${tr('مسجّل هنا','Counted here')}: <b>${num(me.q)} ${esc(iUnit(me.u))}</b>. ${tr('العدد الجديد يحل محله.','The new number replaces it.')}</p>`:''}${oth.length?`<p class="pqn o">${tr('وموجود بعد في','Also in')} ${oth.map(x=>`<bdi>${esc(x.p)}</bdi>: ${num(x.q)}`).join('، ')}</p>`:''}
+ <div class="form"><div class="field"><label for="pQ">${tr('العدد','Quantity')}</label><input id="pQ" class="big" inputmode="decimal" autocomplete="off" maxlength="9" value="${me?me.q:''}"></div><div class="field"><label for="pU">${tr('الوحدة','Unit')}</label><select id="pU" ${oth.length?'disabled':''}>${us.map(u=>`<option value="${esc(u)}">${esc(iUnit(u))}</option>`).join('')}</select></div><div class="field full"><label for="pN">${tr('كم حبة في الواحد؟ (اختياري)','Pieces in each? (optional)')}</label><input id="pN" inputmode="numeric" autocomplete="off" maxlength="8" value="${me&&me.n?me.n:''}"></div></div>
+ <div class="ferr" role="alert"></div><div class="lbx"><button type="submit" class="btn" data-go="${again?1:''}">${again?tr('حفظ وامسح اللي بعده','Save and scan next'):tr('حفظ','Save')}</button>${again?`<button type="submit" class="btn sec" data-go="">${tr('حفظ بس','Save only')}</button>`:`<button type="button" class="btn sec" data-x>${tr('رجوع','Back')}</button>`}</div>${me?`<button type="button" class="pqd" data-pdel>${tr('شيله من هذا المكان','Remove from this place')}</button>`:''}`,()=>{
+  const q=toNum(w.querySelector('#pQ').value),nv=w.querySelector('#pN').value.trim(),n=nv?toNum(nv):0;if(!(q>0))return tr('اكتب العدد.','Enter the quantity.');if(!(n>=0))return tr('عدد الحبات مو صحيح.','Pieces number is not valid.');
+  plSave({p,c,q,u:w.querySelector('#pU').value,n});cntBeep(1);toast(p+' · '+iName(it)+' · '+num(q));if(w._go)setTimeout(()=>openScan(true),60);return ''});
+ w._go=!!again;w.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)w._go=!!b.dataset.go;if(e.target.closest('[data-pdel]')){plSave({p,c,q:null});toast(tr('انشال من ','Removed from ')+p);w.querySelector('form').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))}});w.querySelector('#pQ').select()}
+function plFind(q){const box=document.getElementById('cR');if(!box)return;const ws=q.trim().toLowerCase().split(/\s+/).filter(Boolean);box.hidden=!ws.length;if(!ws.length)return;
+ const l=ITEMS.filter(i=>{const h=(i.c+' '+i.ar+' '+i.en).toLowerCase();return ws.every(x=>h.includes(x))}).slice(0,25);
+ box.innerHTML=l.map(i=>`<button type="button" data-cq="${esc(i.c)}"><span><b>${esc(iName(i))}</b><em dir="ltr">MTN-${esc(i.c)}</em></span></button>`).join('')+`<button type="button" data-cnew><span><b>+ ${tr('صنف جديد مو موجود بالقائمة','New item not in the list')}</b></span></button>`}
+document.addEventListener('input',e=>{if(e.target.id==='cQ')plFind(e.target.value)});
+function stCount(){const q=load(K_CQ,[]).length+load(K_PQ,[]).length,p=cPl(),R=plRows(),here=R.filter(x=>x.p===p),done=new Set(R.map(x=>x.c)),left=ITEMS.filter(i=>!done.has(i.c)),pls=[...new Set(R.map(x=>x.p))].sort((a,b)=>isPal(a)-isPal(b)||a.localeCompare(b,'en',{numeric:true})),ok=mayDo('in');
+ return `${q?`<div class="cntw" role="status"><b>${q} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b>${S.cerr?`<span>${esc(S.cerr)}</span>`:''}<button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
+ <div class="cpl"><button type="button" class="cplb" data-ppick ${ok?'':'disabled'}><span>${tr('المكان الحين','Current place')}</span><b dir="ltr">${p||'؟'}</b><em>${p?plWhere(p):tr('اضغط واختر الرف أو الطبلية','Tap to pick a shelf or pallet')}</em></button>
+ <div class="cpla">${ok?`<button type="button" class="btn" data-cscan>${tr('امسح الأصناف','Scan items')}</button><div class="cfs"><input id="cQ" autocomplete="off" placeholder="${tr('أو اكتب اسم الصنف','Or type the item name')}" aria-label="${tr('ابحث عن صنف','Search item')}"><div id="cR" class="ivr" hidden></div></div>`:`<p>${tr('الجرد لأمين المستودع.','Counting is for the warehouse keeper.')}</p>`}</div></div>
+ ${p?`<section class="card cph"><header><h2>${tr('على','On')} <bdi>${p}</bdi></h2><span class="cnt">${here.length} ${t('itemsN')}</span></header>${here.length?here.map(x=>`<button type="button" class="cpr" data-cq="${esc(x.c)}" ${ok?'':'disabled'}><span><b>${esc(iName(BY_CODE[x.c]))}</b><em>${x.n?`1 ${esc(iUnit(x.u))} = ${num(x.n)} · ${tr('الإجمالي','Total')} ${num(Math.round(x.n*x.q*100)/100)}`:`<bdi>MTN-${esc(x.c)}</bdi>`}</em></span><strong>${num(x.q)}<small>${esc(iUnit(x.u))}</small></strong></button>`).join(''):`<p>${tr('ما سجّلت شي هنا للحين. امسح أول صنف.','Nothing counted here yet. Scan the first item.')}</p>`}</section>`:''}
+ <section class="card cph"><header><h2>${tr('تقدّم الجرد','Progress')}</h2><span class="cnt"><bdi dir="ltr">${done.size} / ${ITEMS.length}</bdi></span></header><div class="cntb"><i style="width:${ITEMS.length?done.size/ITEMS.length*100:0}%"></i></div>
+ ${pls.length?`<div class="cps">${pls.map(x=>`<button type="button" data-psee="${x}" class="${x===p?'on':''}"><b dir="ltr">${x}</b><small>${R.filter(y=>y.p===x).length}</small></button>`).join('')}</div>`:''}
+ ${left.length?`<details><summary>${tr('أصناف ما انجردت','Items not counted')} (${left.length})</summary><ul>${left.map(i=>`<li>${esc(iName(i))} <small>${tr('كان في','was in')} <bdi>${esc(i.sh)}</bdi></small></li>`).join('')}</ul></details>`:''}</section>
+ ${SERIES.length?`<div class="cntg">${SERIES.map(s=>{const h=cntAll(s.c),n=h.size,miss=[];for(let i=1;i<=s.n;i++){const c=s.c+'-'+String(i).padStart(3,'0');if(!h.has(c))miss.push(i)}
   return `<section class="card cntc"><header><b class="rkb" dir="ltr">${esc(s.sh)}</b><div><h2>${esc(L==='ar'?s.ar:s.en)}</h2><p>${esc(L==='ar'?s.en:s.ar)} · <bdi>MTN-${esc(s.c)}</bdi></p></div></header>
   <div class="cntn"><strong><bdi dir="ltr">${n} / ${s.n}</bdi></strong><span>${miss.length?`${tr('باقي','Left')} ${miss.length}`:tr('اكتمل الجرد ✓','Count complete ✓')}</span></div>
   <div class="cntb"><i style="width:${s.n?n/s.n*100:0}%"></i></div>
   ${miss.length&&mayDo('in')?`<button type="button" class="btn block" data-cscan>${tr('ابدأ المسح','Start scanning')}</button>`:''}
-  ${n&&miss.length?`<details><summary>${tr('الأرقام الناقصة','Missing numbers')} (${miss.length})</summary><p dir="ltr">${miss.map(i=>`<span>${String(i).padStart(3,'0')}</span>`).join('')}</p></details>`:''}</section>`}).join('')}</div>`}
-document.addEventListener('click',e=>{if(e.target.closest('[data-cscan]'))openScan(true);else if(e.target.closest('[data-cpush]'))cntPush()});
+  ${n&&miss.length?`<details><summary>${tr('الأرقام الناقصة','Missing numbers')} (${miss.length})</summary><p dir="ltr">${miss.map(i=>`<span>${String(i).padStart(3,'0')}</span>`).join('')}</p></details>`:''}</section>`}).join('')}</div>`:''}`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-cscan]'))openScan(true);else if(e.target.closest('[data-cpush]')){plPush();cntPush()}else if(e.target.closest('[data-ppick]'))plPick();else if(e.target.closest('[data-cnew]'))newItem(c=>plQty(c));else{const q=e.target.closest('[data-cq]'),s=e.target.closest('[data-psee]');if(q)plQty(q.dataset.cq);else if(s)plSet(s.dataset.psee)}});
 let cntAC;function cntBeep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();const o=cntAC.createOscillator(),g=cntAC.createGain();o.frequency.value=ok?1250:300;g.gain.value=.12;o.connect(g);g.connect(cntAC.destination);o.start();o.stop(cntAC.currentTime+(ok?.09:.25))}catch(e){}}
 
 /* ===== الربط مع الشيت الخاص ===== */
@@ -466,16 +504,16 @@ function apiMsg(e){const i=e&&e.info,n=i&&BY_CODE[i]?iName(BY_CODE[i])+': ':'';
 function applyData(o,cached){
  ITEMS.length=0;for(const k in BY_CODE)delete BY_CODE[k];PRICES={};
  o.items.forEach(i=>{ITEMS.push(i);BY_CODE[i.c]=i;if(i.p!==null&&i.p!==undefined)PRICES[i.c]=i.p});
- MOVES=o.moves;SERIES=o.series||[];COUNTS=o.counts||[];CSET=new Set(COUNTS.map(x=>x.c));DATAK=JSON.stringify([o.items,o.moves,SERIES,COUNTS]);
- if(!cached){SYNCED=Date.now();save(K_DATA,{items:o.items,moves:o.moves,series:SERIES,counts:COUNTS})}}
+ MOVES=o.moves;SERIES=o.series||[];PLACES=o.places||[];COUNTS=o.counts||[];CSET=new Set(COUNTS.map(x=>x.c));DATAK=JSON.stringify([o.items,o.moves,SERIES,COUNTS,PLACES]);
+ if(!cached){SYNCED=Date.now();save(K_DATA,{items:o.items,moves:o.moves,series:SERIES,counts:COUNTS,places:PLACES})}}
 /* يجيب آخر شي سجلوه الباقين، وما يقاطعك وأنت تكتب */
-async function sync(){if(!ME||!TOKEN||document.hidden)return;if(load(K_CQ,[]).length)return cntPush();
+async function sync(){if(!ME||!TOKEN||document.hidden)return;if(load(K_PQ,[]).length)return plPush();if(load(K_CQ,[]).length)return cntPush();
  const at=SYNCED;
  try{const o=await api({a:'sync'}),old=DATAK;if(!ME||at!==SYNCED)return;applyData(o);if(old===DATAK)return;
   if(S.page==='form'){if(document.getElementById('ivL')&&!document.querySelector('#ivL :focus'))ivPaint();return}
   if(!document.querySelector('.modal')&&!(document.activeElement&&document.activeElement.matches('input,select,textarea'))&&!S.pbuf)render()}catch(e){}}
 setInterval(sync,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-SYNCED>8000)sync()});
-function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};SERIES=[];COUNTS=[];CSET=new Set();document.querySelectorAll('.modal').forEach(m=>m.remove());
+function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};SERIES=[];COUNTS=[];PLACES=[];CSET=new Set();document.querySelectorAll('.modal').forEach(m=>m.remove());
  window.gateReset&&gateReset();document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');if(msg)document.getElementById('pinErr').textContent=msg}
 function changePin(){const f=(id,l)=>`<div class="field full"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`;
  modalBox('ivmd',`<h3>${tr('تغيير الرمز','Change code')}</h3><p>${tr('6 أرقام. بعد التغيير تطلع باقي أجهزتك وتدخل بالرمز الجديد.','6 digits. Your other devices are signed out and need the new code.')}</p><div class="form">${f('cO',tr('الرمز الحالي','Current code'))+f('cN',tr('الرمز الجديد','New code'))+f('cR',tr('أعد كتابة الجديد','Repeat the new code'))}</div>`+mBtns(tr('تغيير الرمز','Change code')),async w=>{
@@ -558,11 +596,11 @@ const mBtns=(ok,cls)=>`<div class="ferr" role="alert"></div><div class="lbx"><bu
 function ivCancel(id){modalBox('ivmd',`<h3>${tr('إلغاء الفاتورة','Cancel invoice')} <bdi>${esc(docNo(id))}</bdi></h3><p>${tr('الرصيد بيرجع زي قبل، والفاتورة تبقى في السجل مكتوب عليها ملغاة.','Balances go back, and the invoice stays in the log marked as cancelled.')}</p><div class="field"><label for="ivW">${tr('سبب الإلغاء','Reason')}</label><input id="ivW" maxlength="120" autocomplete="off"></div>`+mBtns(tr('إلغاء الفاتورة','Cancel invoice'),'red'),async w=>{
  const why=w.querySelector('#ivW').value.trim();if(!why)return tr('اكتب سبب الإلغاء.','Enter the reason.');
  applyData(await api({a:'cancel',id,why}));toast(tr('تم إلغاء الفاتورة','Invoice cancelled'));render()})}
-function newItem(){const ks=[...new Set(ITEMS.map(i=>i.k))],us=[...new Set(ITEMS.map(i=>i.u))].filter(u=>u!=='—'),sh=[...new Set(ITEMS.map(i=>i.sh))].filter(x=>x!=='—').sort(),op=(a,f)=>a.map(v=>`<option value="${esc(v)}">${esc(f?f(v):v)}</option>`).join('');
- modalBox('ivmd',`<h3>${tr('صنف جديد','New item')}</h3><div class="form"><div class="field full"><label for="nA">${tr('الاسم بالعربي','Arabic name')}</label><input id="nA" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nE">${tr('الاسم بالإنجليزي (للملصق)','English name (for the label)')}</label><input id="nE" dir="ltr" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nK">${t('category')}</label><select id="nK">${op(ks,iCat)}</select></div><div class="field"><label for="nS">${t('rack')}</label><select id="nS"><option value="—">${t('noRack')}</option>${op(sh)}</select></div><div class="field"><label for="nU">${tr('الوحدة','Unit')}</label><select id="nU">${op(us,iUnit)}</select></div></div>`+mBtns(tr('حفظ وإضافة للفاتورة','Save and add')),async w=>{
+function newItem(cb){const ks=[...new Set(ITEMS.map(i=>i.k))],us=[...new Set(ITEMS.map(i=>i.u))].filter(u=>u!=='—'),sh=[...new Set(ITEMS.map(i=>i.sh))].filter(x=>x!=='—').sort(),op=(a,f)=>a.map(v=>`<option value="${esc(v)}">${esc(f?f(v):v)}</option>`).join('');
+ modalBox('ivmd',`<h3>${tr('صنف جديد','New item')}</h3><div class="form"><div class="field full"><label for="nA">${tr('الاسم بالعربي','Arabic name')}</label><input id="nA" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nE">${tr('الاسم بالإنجليزي (للملصق)','English name (for the label)')}</label><input id="nE" dir="ltr" maxlength="90" autocomplete="off"></div><div class="field full"><label for="nK">${t('category')}</label><select id="nK">${op(ks,iCat)}</select></div><div class="field"><label for="nS">${t('rack')}</label><select id="nS"><option value="—">${t('noRack')}</option>${op(sh)}</select></div><div class="field"><label for="nU">${tr('الوحدة','Unit')}</label><select id="nU">${op(us,iUnit)}</select></div></div>`+mBtns(cb?tr('حفظ وكتابة العدد','Save and enter quantity'):tr('حفظ وإضافة للفاتورة','Save and add')),async w=>{
  const g=x=>w.querySelector(x).value.trim(),ar=g('#nA'),en=g('#nE');if(!ar||!en)return tr('اكتب الاسم بالعربي والإنجليزي.','Enter both names.');
  if(ITEMS.some(i=>i.ar===ar))return tr('فيه صنف بنفس الاسم.','An item with this name exists.');
- const o=await api({a:'item',ar,en,k:g('#nK'),sh:g('#nS'),u:g('#nU')});applyData(o);ivAdd(o.code,'in');ivPaint(o.code);toast(tr('انضاف الصنف ','Item added ')+'MTN-'+o.code)})}
+ const o=await api({a:'item',ar,en,k:g('#nK'),sh:g('#nS'),u:g('#nU')});applyData(o);if(cb)setTimeout(()=>cb(o.code),50);else{ivAdd(o.code,'in');ivPaint(o.code)}toast(tr('انضاف الصنف ','Item added ')+'MTN-'+o.code)})}
 document.addEventListener('focusin',e=>{if(e.target.id==='ivQ')ivFind(e.target.value);else{const r=document.getElementById('ivR');if(r&&!r.hidden&&!e.target.closest('.ivf'))r.hidden=true}});
 document.addEventListener('keydown',e=>{if(e.target.id!=='ivQ')return;if(e.key==='Enter'){e.preventDefault();const b=e.target.value.trim()&&document.querySelector('#ivR [data-ivadd]');if(b)b.click()}else if(e.key==='Escape')document.getElementById('ivR').hidden=true});
 document.addEventListener('input',e=>{const el=e.target;
@@ -600,7 +638,7 @@ function stItems(){
  </div>
  <div class="cnt">${list.length} ${t('itemsN')}</div>
  <div class="card" style="padding:6px 16px"><div class="tw"><table><thead><tr><th>${t('item')}</th><th>${t('rack')}</th><th>${t('balance')}</th><th>${t('barcode')}</th><th></th></tr></thead><tbody>
- ${list.map(i=>`<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td><td>${i.sh==='—'?'<b>—</b>':`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td><td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')||`<tr><td colspan="5" class="muted" style="text-align:center;padding:26px">${t('noRes')}</td></tr>`}
+ ${list.map(i=>`<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td><td>${i.sh==='—'?(l=>l.length?`<b class="rkb" dir="ltr">${esc(l[0].p)}</b>`:'<b>—</b>')(plOf(i.c)):`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td><td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')||`<tr><td colspan="5" class="muted" style="text-align:center;padding:26px">${t('noRes')}</td></tr>`}
  </tbody></table></div></div>`;
 }
 const GOCHV='<svg class="gochv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -633,7 +671,7 @@ function stShelves(){
 </div>`}
  <div class="card"><div class="ch"><h3>${cur==='—'?tr('أصناف بدون رف','Items with no ROFF'):whole?tr('أصناف ستاند الأرفف '+cur,'ROFF STAND '+cur+' items'):tr('أصناف الرف '+esc(cur),'ROFF '+esc(cur)+' items')}</h3>${rest.includes(cur)?`<span class="cnt">${list.length} ${t('itemsN')}</span>`:`<div class="seg pseg sseg">${[[A,tr('الكل','All'),cnt(A)],...[1,2,3].map(k=>[A+k,A+k,N(i=>i.sh===A+k)])].map(([v,l,n])=>`<button type="button" data-bay="${v}" class="${v===cur?'on':''}" aria-pressed="${v===cur}"><u>${l}</u> <i>${n}</i></button>`).join('')}</div>`}</div>
  <div class="tw"><table><thead><tr><th>${t('item')}</th>${whole?`<th>${t('rack')}</th>`:''}<th>${t('balance')}</th><th>${t('barcode')}</th><th class="rgo"></th></tr></thead><tbody>
- ${list.map((i,ix)=>`${whole&&(!ix||list[ix-1].sh!==i.sh)?`<tr class="grp"><td colspan="5"><div><b dir="ltr">${esc(i.sh)}</b><span>${[tr('الرف اللي فوق','Top'),tr('الرف اللي بالوسط','Middle'),tr('الرف اللي تحت','Bottom')][i.sh[1]-1]}</span><em>${N(y=>y.sh===i.sh)} ${t('itemsN')}</em></div></td></tr>`:''}<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td>${whole?`<td>${i.sh==='—'?'<b>—</b>':`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td>`:''}<td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')}
+ ${list.map((i,ix)=>`${whole&&(!ix||list[ix-1].sh!==i.sh)?`<tr class="grp"><td colspan="5"><div><b dir="ltr">${esc(i.sh)}</b><span>${[tr('الرف اللي فوق','Top'),tr('الرف اللي بالوسط','Middle'),tr('الرف اللي تحت','Bottom')][i.sh[1]-1]}</span><em>${N(y=>y.sh===i.sh)} ${t('itemsN')}</em></div></td></tr>`:''}<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td>${whole?`<td>${i.sh==='—'?(l=>l.length?`<b class="rkb" dir="ltr">${esc(l[0].p)}</b>`:'<b>—</b>')(plOf(i.c)):`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td>`:''}<td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')}
  </tbody></table></div></div></div>`;
 }
 function stCats(){
@@ -647,7 +685,7 @@ function stCats(){
  <div class="bays cats">${cats.map(c=>{const n=ITEMS.filter(i=>i.k===c).length;const p=Math.round(n/max*100);return `<button class="bay ${c===cur?'on':''} ${p>=80?'hot':''}" data-cat="${esc(c)}"><b>${esc(iCat(c))}</b><span>${n} ${t('itemsN')}</span><div class="meter"><i style="width:${p}%"></i></div></button>`}).join('')||`<div class="muted" style="text-align:center;padding:20px">${t('noRes')}</div>`}</div>
  ${cur?`<div class="card"><div class="ch"><h3>${esc(iCat(cur))}</h3><span class="cnt">${list.length} ${t('itemsN')}</span></div>
  <div class="tw"><table><thead><tr><th>${t('item')}</th><th>${t('rack')}</th><th>${t('balance')}</th><th>${t('barcode')}</th><th class="rgo"></th></tr></thead><tbody>
- ${list.map(i=>`<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td><td>${i.sh==='—'?'<b>—</b>':`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td><td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')}
+ ${list.map(i=>`<tr class="clk" data-item="${i.c}"><td class="iname"><b>${esc(iName(i))}</b><span class="code">MTN-${i.c}</span></td><td>${i.sh==='—'?(l=>l.length?`<b class="rkb" dir="ltr">${esc(l[0].p)}</b>`:'<b>—</b>')(plOf(i.c)):`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}</td><td>${counted(i)?'<b>'+esc(balTxt(i))+'</b>':`<span class="pill ghost">${t('uncounted')}</span>`}</td><td>${qrCell(i.c)}</td>${ROWGO}</tr>`).join('')}
  </tbody></table></div></div>`:''}`;
 }
 /* تبويب ملصقات الباركود: معاينة الملصق نفسه، وفلتر بالستاند والرف، وطباعة المعروض */
@@ -725,7 +763,7 @@ V.item=()=>{
  return `
  <div class="ph bkh"><button type="button" class="back" data-tabgo="items" aria-label="${tr('رجوع للأصناف','Back to items')}" title="${tr('رجوع للأصناف','Back to items')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><div><h1 class="pt">${esc(iName(it))}</h1><span class="code" style="font-size:13px">MTN-${it.c}</span></div></div>
  <div class="iband">
-  <div class="bc"><span>${t('rack')}</span><b>${esc(it.sh)}</b></div>
+  <div class="bc"><span>${t('rack')}</span><b>${(l=>l.length?l.map(x=>`<bdi>${esc(x.p)}</bdi>${l.length>1?` <small>(${num(x.q)})</small>`:''}`).join('، '):esc(it.sh))(plOf(it.c))}</b></div>
   <div class="bc"><span>${t('balance')}</span><b>${counted(it)?num(balance(it.c)):t('uncounted')}</b></div>
   <div class="bc"><span>${t('category')}</span><b style="font-size:13px">${esc(iCat(it.k))}</b></div>
  </div>
@@ -954,11 +992,11 @@ let scanStream=null;
 /* أول شي نسأله: المسح لأي شي؟ */
 function scanAsk(){
  const ic=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,w=document.createElement('div');w.className='modal ask';
- const o=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة للمستودع','Goods coming in'),'<path d="M12 3v11M7.500 9.500 12 14l4.500-4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة من المستودع','Goods going out'),'<path d="M12 14V3M7.500 7.500 12 3l4.500 4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('in')&&SERIES.length&&['count',tr('جرد','Count'),tr('عدّ الأكياس اللي عليها باركود','Count packs with serial codes'),'<path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9zM8.500 14l2.500 2.500 4.500-5"/>'],['view',tr('عرض الصنف','Show item'),tr('تشوف رصيده ومكانه بس','See its balance and place only'),'<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4-4"/>']].filter(Boolean);
+ const o=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة للمستودع','Goods coming in'),'<path d="M12 3v11M7.500 9.500 12 14l4.500-4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة من المستودع','Goods going out'),'<path d="M12 14V3M7.500 7.500 12 3l4.500 4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('in')&&['count',tr('جرد','Count'),tr('تمسح المكان والصنف وتكتب العدد','Scan the place and item, enter the quantity'),'<path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9zM8.500 14l2.500 2.500 4.500-5"/>'],['view',tr('عرض الصنف','Show item'),tr('تشوف رصيده ومكانه بس','See its balance and place only'),'<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4-4"/>']].filter(Boolean);
  w.innerHTML=`<div class="box askb" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT">${tr('المسح لأي شي؟','What is this scan for?')}</h3><div class="askg">${o.map(x=>`<button type="button" class="ask-${x[0]}" data-ask="${x[0]}">${ic(x[3])}<span><b>${x[1]}</b><small>${x[2]}</small></span></button>`).join('')}</div><button type="button" class="btn sec block" data-x>${tr('إلغاء','Cancel')}</button></div>`;
  document.body.appendChild(w);requestAnimationFrame(()=>w.classList.add('on'));w.querySelector('[data-ask]').focus({preventScroll:true});
  const off=()=>{w.remove();removeEventListener('keydown',k)},k=e=>{if(e.key==='Escape')off()};addEventListener('keydown',k);
- w.addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b){const a=b.dataset.ask;off();if(a==='in'||a==='out'){go('form',{ft:a});openScan(false,a)}else if(a==='count'){go('stock',{tab:'count'});openScan(true)}else openScan()}else if(e.target===w||e.target.closest('[data-x]'))off()})}
+ w.addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b){const a=b.dataset.ask;off();if(a==='in'||a==='out'){go('form',{ft:a});openScan(false,a)}else if(a==='count'){go('stock',{tab:'count'});cPl()?openScan(true):plPick(()=>openScan(true))}else openScan()}else if(e.target===w||e.target.closest('[data-x]'))off()})}
 function openScan(multi,ty){
  if(!ty&&S.page==='form')ty=S.ft;
  let last='',lastT=0;
@@ -971,7 +1009,7 @@ function openScan(multi,ty){
      <div class="pview"><video id="scanV" playsinline muted></video>
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
      </div>
-     <p id="scanMsg" role="status">${multi?tr('امسح الأكياس ورا بعض، وكل كيس ينحسب لحاله.','Scan the packs one after another.'):t('scanHint')}</p>
+     <p id="scanMsg" role="status">${multi?(cPl()?tr('المكان: '+cPl()+'. امسح الصنف، أو ملصق رف ثاني.','Place: '+cPl()+'. Scan an item, or another shelf label.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
      <button class="pfab" id="scanX">${t('close')}</button>
    </div>
  </div>`;
@@ -994,8 +1032,13 @@ function openScan(multi,ty){
    const img=cx.getImageData(0,0,cv.width,cv.height);
    const r=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
    if(r&&r.data&&multi){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
-    if(c!==last||now-lastT>2500){const k=cntAdd(c),z=serOf(c),m=wrap.querySelector('#scanMsg'),n=z?cntAll(z.s.c).size:0;if(k!=='dup'||c!==last)cntBeep(k==='new');last=c;
-     m.className='cs '+k;m.textContent=k==='new'?`✓ ${c} · \u2066${n} / ${z.s.n}\u2069`:k==='dup'?`${c} ${tr('محسوب من قبل','already counted')} · \u2066${n} / ${z.s.n}\u2069`:k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):tr('هذا الباركود مو من أكياس الجرد: ','Not a count barcode: ')+c}
+    if(c!==last||now-lastT>2500){const m=wrap.querySelector('#scanMsg'),say=(k,x)=>{m.className='cs '+k;m.textContent=x};
+     if(PLRE.test(c)){plSet(c);cntBeep(1);say('new',tr('المكان الحين: ','Place now: ')+c)}
+     else if(serOf(c)){const k=cntAdd(c),z=serOf(c),n=cntAll(z.s.c).size;if(k!=='dup'||c!==last)cntBeep(k==='new');
+      say(k,k==='new'?`✓ ${c} · \u2066${n} / ${z.s.n}\u2069`:k==='dup'?`${c} ${tr('محسوب من قبل','already counted')} · \u2066${n} / ${z.s.n}\u2069`:k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):tr('هذا الرقم مو من الملصقات: ','Not a printed number: ')+c)}
+     else if(BY_CODE[c]){if(cPl()){cntBeep(1);close();plQty(c,true);return}cntBeep(0);say('bad',tr('امسح ملصق الرف أول، أو سكّر واختر المكان.','Scan the shelf label first, or close and pick the place.'))}
+     else{cntBeep(0);say('bad',t('unknownBC')+c)}
+     last=c}
     if(c===last)lastT=now}
    else if(r&&r.data){close();onScan(r.data);return}
   }
@@ -1005,6 +1048,7 @@ function openScan(multi,ty){
 function onScan(txt){
  let code=txt.indexOf('MTN-')===0?txt.slice(4):txt;
  code=code.trim().toUpperCase();
+ if(PLRE.test(code)){if(S.page==='form'){toast(tr('هذا ملصق مكان، امسح باركود الصنف.','This is a place label, scan the item code.'));return}save(K_CPL,code);go('stock',{tab:'count'});return}
  if(S.page==='form'&&serOf(code)){toast(tr('هذا باركود كيس للجرد. اختر «جرد» من المسح.','This is a pack count code. Choose Count.'));return}
  if(S.page!=='form'&&serOf(code)){const k=cntAdd(code);go('stock',{tab:'count'});toast(k==='new'?tr('انحسب ','Counted ')+code:k==='dup'?code+' '+tr('محسوب من قبل','already counted'):k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):t('unknownBC')+txt);return}
  if(S.page!=='form'&&BY_CODE[code]){go('item',{item:code});return}
