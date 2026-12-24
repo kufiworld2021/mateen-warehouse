@@ -776,7 +776,7 @@ V.item=()=>{
     <button class="btn block" data-form="in" data-pre="${it.c}">${t('rcv')}</button>
     <button class="btn org block" data-form="out" data-pre="${it.c}">${t('iss')}</button>
    </div>
-   <button class="btn sec block" style="margin-top:10px" data-stk="${it.c}">${tr('طباعة ستيكر الصنف','Print item sticker')} <span class="num" dir="ltr">100×50 mm</span></button>
+   <button class="btn sec block" style="margin-top:10px" data-stk="${it.c}">${tr('طباعة ستيكر الصنف','Print item sticker')} <span class="num" dir="ltr">40×20 mm</span></button>
   </div>
  </div>`;
 };
@@ -1132,56 +1132,68 @@ let INV_LOGO='assets/logo-full-black.png';
 (()=>{const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);INV_LOGO=c.toDataURL('image/png')}catch(e){}};i.src=INV_LOGO})();
 function printInvoice(){const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return;
  const box=invoicePages(d),h=snapHTML(box);box.remove();popPrint(h,INV_PAGE,'print-inv')}
-/* ستيكر 100×50 ملم: ستيكر واحد في كل صفحة */
-const STK_CSS=`@page{size:100mm 50mm;margin:0}
+/* ستيكر الصنف 40×20 ملم: ستيكر واحد في كل صفحة. مقاسات الباركود على نقاط الطابعة 203dpi بالضبط */
+const ITM_CSS=`@page{size:40mm 20mm;margin:0}
 html,body{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}
 #labels.on{display:block!important;position:static!important;padding:0!important;margin:0!important;visibility:visible}
 .stk,.stk *{box-sizing:border-box;margin:0;visibility:visible;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.stk{width:100mm;height:50mm;position:relative;overflow:hidden;background:#fff;color:#000;font-family:'Alexandria',Arial,sans-serif;break-after:page;break-inside:avoid;direction:ltr;text-align:left;padding:3.4mm 4mm 0;display:flex;gap:4.4mm;align-items:flex-start}
+.stk{display:block;width:40mm;height:20mm;position:relative;overflow:hidden;background:#fff;color:#000;font-family:'Alexandria',Arial,sans-serif;font-kerning:none;break-after:page;break-inside:avoid;direction:ltr;text-align:left}
 .stk:last-child{break-after:auto}
-.stk .qr{flex:none;border:.6mm solid #000;border-radius:3mm;padding:2.8mm}
-.stk .qr img,.stk .qr canvas{width:26.8mm!important;height:26.8mm!important;display:block!important;image-rendering:pixelated}
-.stk .md{flex:1;min-width:0;height:33.6mm;display:flex;flex-direction:column;justify-content:space-between}
-.stk .nm{font-weight:800;line-height:1.22;overflow-wrap:break-word}
-.stk .ar{font-weight:600;line-height:1.4;direction:rtl;text-align:left;margin-top:.7mm}
-.stk .rk{display:flex;align-items:flex-end;gap:3mm}
-.stk .rk svg{height:13mm;width:auto;display:block;flex:none}
-.stk .rk small{display:block;font-size:2.7mm;font-weight:700;line-height:1.3}
-.stk .rk b{display:block;font-size:8.8mm;font-weight:800;line-height:1.02}
-.stk .rk b.no{font-size:6mm;line-height:1.3}
-.stk .ft{position:absolute;left:0;right:0;bottom:0;height:10mm;background:#000;color:#fff;display:flex;align-items:center;gap:2.4mm;padding:0 4mm}
-.stk .ft img{width:6.4mm;height:6.4mm;object-fit:contain;display:block}
-.stk .ft span{flex:1;font-size:4.8mm;font-weight:800;white-space:nowrap}
-.stk .ft em{font-style:normal;font-size:3mm;font-weight:600;white-space:nowrap}
-@media screen{body{background:#E9ECDD!important}#labels.on{padding:8mm 0!important}.stk{margin:0 auto 6mm;border-radius:3mm;box-shadow:0 2mm 6mm rgba(40,50,20,.18)}}`;
-function stkFit(n,m){for(const [l,z] of m)if(n<=l)return z;return m[m.length-1][1]}
+.stk .qr{position:absolute;left:1.25mm;top:1.125mm;width:13.75mm;height:13.75mm;border:.25mm solid #000;border-radius:1.4mm;padding:1.375mm}
+.stk .qr img,.stk .qr canvas{width:10.5mm!important;height:10.5mm!important;display:block!important;image-rendering:pixelated}
+.stk .qr .q>:nth-child(n+2){display:none!important}
+.stk .md{position:absolute;left:16.4mm;top:1.1mm;width:22.8mm;height:13.8mm;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.stk .nm{font-weight:800;line-height:1.16;overflow-wrap:break-word}
+.stk .ar{font-weight:700;line-height:1.4;direction:rtl;text-align:left}
+.stk .rk{display:flex;align-items:flex-end;gap:1.4mm;flex:none}
+.stk .rk svg{height:6.25mm;width:5mm;display:block;flex:none}
+.stk .rk small{display:block;font-size:1.75mm;font-weight:800;line-height:1.2;white-space:nowrap}
+.stk .rk b{display:block;font-size:5.4mm;font-weight:800;line-height:.86;white-space:nowrap}
+.stk .rk b.no{font-size:3mm;line-height:1.3}
+.stk .rk.sm svg{height:4.25mm;width:3.4mm}
+.stk .rk.sm small{font-size:1.5mm}
+.stk .rk.sm b{font-size:3.4mm}
+.stk .ft{position:absolute;left:0;right:0;bottom:0;height:4mm;background:#000;color:#fff;display:flex;align-items:center;gap:.7mm;padding:0 1.1mm}
+.stk .ft img{width:2.7mm;height:2.7mm;object-fit:contain;display:block}
+.stk .ft span{flex:1;font-size:2.3mm;font-weight:800;white-space:nowrap}
+.stk .ft em{font-style:normal;font-size:1.45mm;font-weight:700;white-space:nowrap}
+@media screen{body{background:#E9ECDD!important}#labels.on{padding:8mm 0!important}.stk{margin:0 auto 6mm;border-radius:1.4mm;box-shadow:0 2mm 6mm rgba(40,50,20,.18)}}`;
 /* الشعار داخل الستيكر نفسه عشان يطلع مضمون بالطباعة */
 let STK_LOGO='';
 {const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);STK_LOGO=c.toDataURL('image/png')}catch(e){}};im.src='assets/logo-white.png'}
+/* أكبر خط يكفي الاسمين فوق رسمة الرف */
+let stkCx=null;
+function stkLines(s,w,z,W){stkCx.font=w+' 100px Alexandria, Arial';const m=t=>stkCx.measureText(t).width*z/100*1.03;let n=1,x='';
+ for(const p of s.split(/\s+/)){if(m(p)>W)return 99;const y=x?x+' '+p:p;if(m(y)>W){n++;x=p}else x=y}return n}
+function stkFit(en,ar){stkCx=stkCx||document.createElement('canvas').getContext('2d');
+ const go=(h,min)=>{for(let z=2.75;z>=min-.001;z-=.05){const a=Math.max(z*.87,Math.min(z,1.45)),e=stkLines(en,800,z,22.8),r=stkLines(ar,700,a,22.8);if(e*z*1.16+r*a*1.4<=h)return {z,a}}};
+ const b=go(7.2,1.75);if(b)return Object.assign(b,{sm:0});const c=go(9.3,1.2)||{z:1.2,a:1.2};return Object.assign(c,{sm:1})}
 /* رسمة الستاند والرف المظلل */
 function stkStand(sh){
- const [y,h]={1:[2,30],2:[37,33],3:[75,45]}[sh[1]];let dots='';
- for(const x of [7,93])for(let v=8;v<118;v+=9)dots+=`<path d="M${x} ${v}v2"/>`;
- return `<svg viewBox="-1 0 102 125" aria-hidden="true"><rect x="12" y="${y}" width="76" height="${h}" fill="#000"/><g fill="none" stroke="#000" stroke-width="2"><path d="M2 2h10v118H2zM88 2h10v118H88zM12 32h76v5H12zM12 70h76v5H12zM0 120h14v3H0zM86 120h14v3H86z"/>${dots}</g></svg>`}
+ const [y,h]={1:[4,26],2:[39,29],3:[77,39]}[sh[1]];
+ return `<svg viewBox="0 0 100 125" aria-hidden="true"><path fill="#000" d="M12 ${y}h76v${h}H12zM2 0h9v125H2zM89 0h9v125h-9zM11 31h78v6H11zM11 69h78v6H11zM0 119h16v6H0zM84 119h16v6H84z"/></svg>`}
 function stkHTML(it,u){
-  const no=!it.sh||it.sh==='—',z=stkFit(it.en.length,it.ar.length>34?[[27,4.4],[40,3.8],[999,3.2]]:[[18,5.6],[27,4.9],[40,4.1],[50,3.7],[999,3.3]]),az=stkFit(it.ar.length,[[30,3.3],[36,2.9],[999,2.65]]);
+  const no=!it.sh||it.sh==='—',f=stkFit(it.en,it.ar),px=v=>u==='mm'?v.toFixed(2)+'mm':(v*2.5).toFixed(3)+'cqw';
   return `<div class="qr"><div class="q"${u==='mm'?'':` data-qr="MTN-${esc(it.c)}"`}></div></div>
-   <div class="md"><div><div class="nm" style="font-size:${z}${u}">${esc(it.en)}</div><div class="ar" style="font-size:${az}${u}">${esc(it.ar)}</div></div>
-   <div class="rk">${no?'<b class="no">NO ROFF</b>':`${stkStand(it.sh)}<div><small>ROFF ${esc(it.sh[0])} · ${{1:'TOP',2:'MIDDLE',3:'BOTTOM'}[it.sh[1]]}</small><b>${esc(it.sh)}</b></div>`}</div></div>
+   <div class="md"><div><div class="nm" style="font-size:${px(f.z)}">${esc(it.en)}</div><div class="ar" style="font-size:${px(f.a)}">${esc(it.ar)}</div></div>
+   <div class="rk${f.sm?' sm':''}">${no?'<b class="no">NO ROFF</b>':`${stkStand(it.sh)}<div><small>ROFF ${esc(it.sh[0])} · ${{1:'TOP',2:'MIDDLE',3:'BOTTOM'}[it.sh[1]]}</small><b>${esc(it.sh)}</b></div>`}</div></div>
    <div class="ft"><img src="${STK_LOGO||'assets/logo-white.png'}" alt=""><span>MTN-${esc(it.c)}</span><em>Mateen Warehouse</em></div>`;
 }
 /* نفس مقاسات الملصق بس نسبية، للمعاينة داخل الصفحة */
-{const m=STK_CSS.slice(STK_CSS.indexOf('.stk,.stk *'),STK_CSS.indexOf('@media screen')).replace(/([\d.]+)mm/g,'$1cqw').split('}').filter(x=>x.trim()).map(x=>{const [a,b]=x.split('{');return a.split(',').map(y=>'.lb '+y.trim()).join(',')+'{'+b+'}'}).join('');const e=document.createElement('style');e.textContent=m;document.head.appendChild(e)}
+{const m=ITM_CSS.slice(ITM_CSS.indexOf('.stk,.stk *'),ITM_CSS.indexOf('@media screen')).replace(/([\d.]+)mm/g,(x,n)=>+(n*2.5).toFixed(4)+'cqw').split('}').filter(x=>x.trim()).map(x=>{const [a,b]=x.split('{');return a.split(',').map(y=>'.lb '+y.trim()).join(',')+'{'+b+'}'}).join('');const e=document.createElement('style');e.textContent=m;document.head.appendChild(e)}
 function printLabels(code){
  if(typeof QRCode==='undefined'){toast('QR');return}
  const box=document.getElementById('labels');box.innerHTML='';
  (Array.isArray(code)?ITEMS.filter(i=>code.includes(i.c)):code?ITEMS.filter(i=>i.c===code):ITEMS).forEach(it=>{
   const d=document.createElement('div');d.className='stk';
   d.innerHTML=stkHTML(it,'mm');
-  new QRCode(d.querySelector('.q'),{text:'MTN-'+it.c,width:420,height:420,correctLevel:QRCode.CorrectLevel.M});
+  const q=new QRCode(d.querySelector('.q'),{text:'MTN-'+it.c,width:420,height:420,correctLevel:QRCode.CorrectLevel.M});
+  /* نرسم المربعات من جديد بدون فواصل، عشان الطباعة الحرارية تطلع نظيفة */
+  const cv=d.querySelector('.q canvas'),m=q._oQRCode&&q._oQRCode.modules;
+  if(cv&&m){const n=m.length,k=Math.floor(420/n);cv.width=cv.height=n*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,n*k,n*k);g.fillStyle='#000';m.forEach((r,y)=>r.forEach((v,x)=>{if(v)g.fillRect(x*k,y*k,k,k)}))}
   box.appendChild(d);
  });
- popPrint('<div id="labels" class="on">'+snapHTML(box)+'</div>',STK_CSS);box.innerHTML='';
+ popPrint('<div id="labels" class="on">'+snapHTML(box)+'</div>',ITM_CSS);box.innerHTML='';
 }
 
 /* ===== الدخول ===== */
