@@ -943,7 +943,7 @@ document.addEventListener('click',e=>{
   else if(S.pbuf.replace('.','').length<7)S.pbuf+=k;
   render();return}
  if(e.target.closest('#pSave')){const src=S.pbuf!==''?S.pbuf:(PRICES[S.pcode]!==undefined?String(PRICES[S.pcode]):'');const v=parseFloat(src);if(!(v>=0)){toast(t('badPrice'));return}const c=S.pcode,bs=e.target.closest('#pSave');bs.disabled=true;bs.textContent=tr('يحفظ…','Saving…');api({a:'price',c,p:v}).then(o=>{applyData(o);S.pbuf='';toast(t('priceSaved'));render()},x=>{toast(apiMsg(x));render()});return}
- if(e.target.closest('#btnScan,[data-scan]')){openScan();return}
+ if(e.target.closest('#btnScan,[data-scan]')){if(S.page==='form')openScan();else scanAsk();return}
 });
 document.addEventListener('input',e=>{
  const el=e.target;
@@ -951,14 +951,23 @@ document.addEventListener('input',e=>{
 });
 /* ===== المسح ===== */
 let scanStream=null;
-function openScan(multi){
+/* أول شي نسأله: المسح لأي شي؟ */
+function scanAsk(){
+ const ic=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,w=document.createElement('div');w.className='modal ask';
+ const o=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة للمستودع','Goods coming in'),'<path d="M12 3v11M7.500 9.500 12 14l4.500-4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة من المستودع','Goods going out'),'<path d="M12 14V3M7.500 7.500 12 3l4.500 4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>'],mayDo('in')&&SERIES.length&&['count',tr('جرد','Count'),tr('عدّ الأكياس اللي عليها باركود','Count packs with serial codes'),'<path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9zM8.500 14l2.500 2.500 4.500-5"/>'],['view',tr('عرض الصنف','Show item'),tr('تشوف رصيده ومكانه بس','See its balance and place only'),'<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4-4"/>']].filter(Boolean);
+ w.innerHTML=`<div class="box askb" role="dialog" aria-modal="true" aria-labelledby="askT"><h3 id="askT">${tr('المسح لأي شي؟','What is this scan for?')}</h3><div class="askg">${o.map(x=>`<button type="button" class="ask-${x[0]}" data-ask="${x[0]}">${ic(x[3])}<span><b>${x[1]}</b><small>${x[2]}</small></span></button>`).join('')}</div><button type="button" class="btn sec block" data-x>${tr('إلغاء','Cancel')}</button></div>`;
+ document.body.appendChild(w);requestAnimationFrame(()=>w.classList.add('on'));w.querySelector('[data-ask]').focus({preventScroll:true});
+ const off=()=>{w.remove();removeEventListener('keydown',k)},k=e=>{if(e.key==='Escape')off()};addEventListener('keydown',k);
+ w.addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b){const a=b.dataset.ask;off();if(a==='in'||a==='out'){go('form',{ft:a});openScan(false,a)}else if(a==='count'){go('stock',{tab:'count'});openScan(true)}else openScan()}else if(e.target===w||e.target.closest('[data-x]'))off()})}
+function openScan(multi,ty){
+ if(!ty&&S.page==='form')ty=S.ft;
  let last='',lastT=0;
  const wrap=document.createElement('div');wrap.className='modal scanov';
  wrap.innerHTML=`<div class="phone">
    <div class="pscr">
      <div class="pnotch"></div>
      <div class="psbar"><span class="num" dir="ltr">${(()=>{const d=new Date();return String(d.getHours()%12||12).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}) ()}</span><span>●●● ⌁</span></div>
-     <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${multi?tr('الجرد بالمسح','Count by scanning'):t('scanT')}</small></span></div>
+     <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${multi?tr('الجرد بالمسح','Count by scanning'):ty==='in'?tr('مسح للاستلام','Scan to receive'):ty==='out'?tr('مسح للصرف','Scan to issue'):t('scanT')}</small></span></div>
      <div class="pview"><video id="scanV" playsinline muted></video>
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
      </div>
@@ -996,6 +1005,7 @@ function openScan(multi){
 function onScan(txt){
  let code=txt.indexOf('MTN-')===0?txt.slice(4):txt;
  code=code.trim().toUpperCase();
+ if(S.page==='form'&&serOf(code)){toast(tr('هذا باركود كيس للجرد. اختر «جرد» من المسح.','This is a pack count code. Choose Count.'));return}
  if(S.page!=='form'&&serOf(code)){const k=cntAdd(code);go('stock',{tab:'count'});toast(k==='new'?tr('انحسب ','Counted ')+code:k==='dup'?code+' '+tr('محسوب من قبل','already counted'):k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):t('unknownBC')+txt);return}
  if(S.page!=='form'&&BY_CODE[code]){go('item',{item:code});return}
  if(BY_CODE[code]){ivAdd(code);ivPaint(code);toast(iName(BY_CODE[code]))}

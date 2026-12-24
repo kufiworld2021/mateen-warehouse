@@ -615,3 +615,8 @@ button.snm{width:100%;border-radius:14px;padding:10px 4px 8px}button.snm:hover{b
 .cntc .btn{min-height:52px;font-size:16px}.cntc summary{cursor:pointer;font-weight:700;font-size:14px;min-height:36px}.cntc details p{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto}.cntc details span{background:var(--line2,#eee);border-radius:7px;padding:3px 8px;color:var(--ink)}
 .cntw{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF3D6;color:#5E4300;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-size:14px}.cntw .btn{margin-inline-start:auto}
 #scanMsg.cs{font-weight:800!important;font-size:19px!important;border-radius:12px;padding:8px 10px;color:#fff!important}#scanMsg.new{background:#1E8E1C}#scanMsg.dup{background:#8A5A00}#scanMsg.bad,#scanMsg.no{background:#B3261E}
+
+/* نافذة: المسح لأي شي؟ */
+.ask .askb{width:min(430px,100%);padding:22px}.askb h3{font-size:20px;font-weight:800;margin-bottom:14px;text-align:center}.askg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.askg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;border-radius:18px;padding:18px 10px;min-height:138px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}.askg svg{width:36px;height:36px}.askg b{display:block;font-size:19px;font-weight:800}.askg small{display:block;font-size:12px;font-weight:600;line-height:1.5;opacity:.85}
+.askg .ask-in{background:#5B6B3B;border-color:#5B6B3B;color:#fff}.askg .ask-out{background:#8A5A2E;border-color:#8A5A2E;color:#fff}.askg .ask-count,.askg .ask-view{min-height:112px}.askg button:focus-visible{outline:3px solid #A9BE78;outline-offset:2px}
