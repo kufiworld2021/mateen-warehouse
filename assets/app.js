@@ -32,7 +32,7 @@ const T={
  docRcv:['مستند استلام','Receive note'], docIss:['مستند صرف','Issue note'],
  dateL:['التاريخ','Date'], print:['طباعة المستند','Print'], newMove2:['حركة جديدة','New movement'],
  stockGuide:['دليل المخزون','Inventory guide'], printLabels:['طباعة ملصقات الباركود','Print barcode labels'],
- tabItems:['الأصناف','Items'], tabShelves:['الأرفف','ROFF'], tabCats:['التصنيفات','Categories'], tabPrice:['التسعير','Pricing'], tabLabels:['<span class="wl">ملصقات </span>الباركود','Barcode<span class="wl"> labels</span>'],
+ tabItems:['الأصناف','Items'], tabShelves:['الأرفف','ROFF'], tabCats:['التصنيفات','Categories'], tabCount:['الجرد','Count'], tabPrice:['التسعير','Pricing'], tabLabels:['<span class="wl">ملصقات </span>الباركود','Barcode<span class="wl"> labels</span>'],
  searchStock:['بحث بالاسم أو الكود أو الرف','Search name, code or ROFF'],
  countStat:['حالة الجرد','Count status'], countedL:['محسوب','Counted'],
  itemsN:['صنف','items'], balance:['الرصيد','Balance'], barcode:['الباركود','Barcode'],
@@ -430,6 +430,29 @@ V.moves=()=>{
  <div class="card">${movesTable(docsOf(rows).map(d=>{const a=MOVES.filter(m=>m.id===d.id);return Object.assign({},q?d.lines[0]:a[0],{n:a.length})}))}</div>`;
 };
 
+/* ===== الجرد بالمسح ===== كل كيس له باركود تسلسلي. الممسوح ينحفظ بالجوال أول، ثم يروح للشيت، فلو انقطع النت ما يضيع ===== */
+const K_CQ='mtnw_countq';let SERIES=[],COUNTS=[],CSET=new Set(),cntBusy=false;
+const serOf=c=>{const m=/^([A-Z]{2,5})-(\d{3,4})$/.exec(c),s=m&&SERIES.find(x=>x.c===m[1]);return s?{s,ok:+m[2]>=1&&+m[2]<=s.n}:null};
+const cntAll=p=>new Set([...COUNTS.map(x=>x.c),...load(K_CQ,[])].filter(c=>c.startsWith(p+'-')));
+/* يرجع: جديد، مكرر، أو غلط */
+function cntAdd(c){const z=serOf(c);if(!z||!z.ok)return 'bad';if(!mayDo('in'))return 'no';const q=load(K_CQ,[]);if(CSET.has(c)||q.includes(c))return 'dup';q.push(c);save(K_CQ,q);clearTimeout(cntAdd.t);cntAdd.t=setTimeout(cntPush,1500);return 'new'}
+async function cntPush(){const q=load(K_CQ,[]);if(!q.length||cntBusy||!ME||!TOKEN)return;cntBusy=true;
+ try{const o=await api({a:'count',codes:q.slice(0,1000)});save(K_CQ,load(K_CQ,[]).filter(c=>!q.includes(c)));applyData(o)}catch(e){S.cerr=e&&e.err==='net'?tr('ما فيه نت الحين. بيروح لحاله أول ما يرجع.','No internet now. It will be sent when it is back.'):apiMsg(e);cntBusy=false;cntShow();return}
+ S.cerr='';cntBusy=false;cntShow();if(load(K_CQ,[]).length)cntPush()}
+const cntShow=()=>{if(S.page==='stock'&&S.tab==='count')render()};
+addEventListener('online',cntPush);
+function stCount(){const q=load(K_CQ,[]);
+ if(!SERIES.length)return `<div class="card cntc"><h2>${tr('الجرد بالمسح','Count by scanning')}</h2><p>${tr('ما فيه أصناف عليها باركود تسلسلي للحين.','No items with serial barcodes yet.')}</p></div>`;
+ return `${q.length?`<div class="cntw" role="status"><b>${q.length} ${tr('ممسوح محفوظ بالجوال ولسه ما راح للشيت.','scanned, saved on this phone and not sent yet.')}</b>${S.cerr?`<span>${esc(S.cerr)}</span>`:''}<button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
+ <div class="cntg">${SERIES.map(s=>{const h=cntAll(s.c),n=h.size,miss=[];for(let i=1;i<=s.n;i++){const c=s.c+'-'+String(i).padStart(3,'0');if(!h.has(c))miss.push(i)}
+  return `<section class="card cntc"><header><b class="rkb" dir="ltr">${esc(s.sh)}</b><div><h2>${esc(L==='ar'?s.ar:s.en)}</h2><p>${esc(L==='ar'?s.en:s.ar)} · <bdi>MTN-${esc(s.c)}</bdi></p></div></header>
+  <div class="cntn"><strong><bdi dir="ltr">${n} / ${s.n}</bdi></strong><span>${miss.length?`${tr('باقي','Left')} ${miss.length}`:tr('اكتمل الجرد ✓','Count complete ✓')}</span></div>
+  <div class="cntb"><i style="width:${s.n?n/s.n*100:0}%"></i></div>
+  ${miss.length&&mayDo('in')?`<button type="button" class="btn block" data-cscan>${tr('ابدأ المسح','Start scanning')}</button>`:''}
+  ${n&&miss.length?`<details><summary>${tr('الأرقام الناقصة','Missing numbers')} (${miss.length})</summary><p dir="ltr">${miss.map(i=>`<span>${String(i).padStart(3,'0')}</span>`).join('')}</p></details>`:''}</section>`}).join('')}</div>`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-cscan]'))openScan(true);else if(e.target.closest('[data-cpush]'))cntPush()});
+let cntAC;function cntBeep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();const o=cntAC.createOscillator(),g=cntAC.createGain();o.frequency.value=ok?1250:300;g.gain.value=.12;o.connect(g);g.connect(cntAC.destination);o.start();o.stop(cntAC.currentTime+(ok?.09:.25))}catch(e){}}
+
 /* ===== الربط مع الشيت الخاص ===== */
 const K_TOK='mtnw_token',K_DATA='mtnw_data';let TOKEN=load(K_TOK,''),SYNCED=0,DATAK='';
 async function api(o){
@@ -443,16 +466,16 @@ function apiMsg(e){const i=e&&e.info,n=i&&BY_CODE[i]?iName(BY_CODE[i])+': ':'';
 function applyData(o,cached){
  ITEMS.length=0;for(const k in BY_CODE)delete BY_CODE[k];PRICES={};
  o.items.forEach(i=>{ITEMS.push(i);BY_CODE[i.c]=i;if(i.p!==null&&i.p!==undefined)PRICES[i.c]=i.p});
- MOVES=o.moves;DATAK=JSON.stringify([o.items,o.moves]);
- if(!cached){SYNCED=Date.now();save(K_DATA,{items:o.items,moves:o.moves})}}
+ MOVES=o.moves;SERIES=o.series||[];COUNTS=o.counts||[];CSET=new Set(COUNTS.map(x=>x.c));DATAK=JSON.stringify([o.items,o.moves,SERIES,COUNTS]);
+ if(!cached){SYNCED=Date.now();save(K_DATA,{items:o.items,moves:o.moves,series:SERIES,counts:COUNTS})}}
 /* يجيب آخر شي سجلوه الباقين، وما يقاطعك وأنت تكتب */
-async function sync(){if(!ME||!TOKEN||document.hidden)return;
+async function sync(){if(!ME||!TOKEN||document.hidden)return;if(load(K_CQ,[]).length)return cntPush();
  const at=SYNCED;
  try{const o=await api({a:'sync'}),old=DATAK;if(!ME||at!==SYNCED)return;applyData(o);if(old===DATAK)return;
   if(S.page==='form'){if(document.getElementById('ivL')&&!document.querySelector('#ivL :focus'))ivPaint();return}
   if(!document.querySelector('.modal')&&!(document.activeElement&&document.activeElement.matches('input,select,textarea'))&&!S.pbuf)render()}catch(e){}}
 setInterval(sync,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-SYNCED>8000)sync()});
-function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};document.querySelectorAll('.modal').forEach(m=>m.remove());
+function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};SERIES=[];COUNTS=[];CSET=new Set();document.querySelectorAll('.modal').forEach(m=>m.remove());
  window.gateReset&&gateReset();document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');if(msg)document.getElementById('pinErr').textContent=msg}
 function changePin(){const f=(id,l)=>`<div class="field full"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`;
  modalBox('ivmd',`<h3>${tr('تغيير الرمز','Change code')}</h3><p>${tr('6 أرقام. بعد التغيير تطلع باقي أجهزتك وتدخل بالرمز الجديد.','6 digits. Your other devices are signed out and need the new code.')}</p><div class="form">${f('cO',tr('الرمز الحالي','Current code'))+f('cN',tr('الرمز الجديد','New code'))+f('cR',tr('أعد كتابة الجديد','Repeat the new code'))}</div>`+mBtns(tr('تغيير الرمز','Change code')),async w=>{
@@ -557,12 +580,12 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  if(b=q('[data-ivcancel]'))ivCancel(b.dataset.ivcancel)});
 V.stock=()=>{
  if(S.tab==='items'||S.tab==='price')setTimeout(xlPrep);
- const tabs=[['items','tabItems'],['cats','tabCats'],['shelves','tabShelves'],['labels','tabLabels'],['price','tabPrice']];
+ const tabs=[['items','tabItems'],['cats','tabCats'],['shelves','tabShelves'],['count','tabCount'],['labels','tabLabels'],['price','tabPrice']];
  return `
  <div class="ph"><div><h1 class="pt">${t('stockGuide')}</h1><p class="sub">${ITEMS.length} ${t('itemsN')}</p></div>
- <div class="phb">${S.tab==='items'||S.tab==='price'?`<button type="button" class="btn sec xl" id="btnXlsAll" data-xm="${S.tab==='price'?'price':'stock'}" aria-label="${tr('تنزيل Excel','Download Excel')}" title="${tr('تنزيل Excel','Download Excel')}"><img src="assets/excel-icon.png" alt="" width="25" height="24"> <span>${tr('تنزيل Excel','Download Excel')}</span></button>${upBtn(S.tab==='price'?'price':'stock')}`:''}${S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div></div>
+ <div class="phb">${S.tab==='items'||S.tab==='price'?`<button type="button" class="btn sec xl" id="btnXlsAll" data-xm="${S.tab==='price'?'price':'stock'}" aria-label="${tr('تنزيل Excel','Download Excel')}" title="${tr('تنزيل Excel','Download Excel')}"><img src="assets/excel-icon.png" alt="" width="25" height="24"> <span>${tr('تنزيل Excel','Download Excel')}</span></button>${upBtn(S.tab==='price'?'price':'stock')}`:''}${S.tab==='count'||S.tab==='labels'&&S.lv==='home'?'':`<button class="btn sec" id="btnLabels"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg> ${t('printLabels')}</button>`}</div></div>
  <div class="seg">${tabs.map(([v,k])=>`<button data-tab="${v}" class="${S.tab===v?'on':''}">${t(k)}</button>`).join('')}</div>
- ${S.tab==='items'?stItems():S.tab==='shelves'?stShelves():S.tab==='cats'?stCats():S.tab==='labels'?stLabels():stPrice()}`;
+ ${S.tab==='items'?stItems():S.tab==='shelves'?stShelves():S.tab==='cats'?stCats():S.tab==='count'?stCount():S.tab==='labels'?stLabels():stPrice()}`;
 };
 function stItems(){
  const q=S.qs.trim().toLowerCase();
@@ -928,17 +951,18 @@ document.addEventListener('input',e=>{
 });
 /* ===== المسح ===== */
 let scanStream=null;
-function openScan(){
+function openScan(multi){
+ let last='',lastT=0;
  const wrap=document.createElement('div');wrap.className='modal scanov';
  wrap.innerHTML=`<div class="phone">
    <div class="pscr">
      <div class="pnotch"></div>
      <div class="psbar"><span class="num" dir="ltr">${(()=>{const d=new Date();return String(d.getHours()%12||12).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}) ()}</span><span>●●● ⌁</span></div>
-     <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${t('scanT')}</small></span></div>
+     <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${multi?tr('الجرد بالمسح','Count by scanning'):t('scanT')}</small></span></div>
      <div class="pview"><video id="scanV" playsinline muted></video>
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
      </div>
-     <p id="scanMsg">${t('scanHint')}</p>
+     <p id="scanMsg" role="status">${multi?tr('امسح الأكياس ورا بعض، وكل كيس ينحسب لحاله.','Scan the packs one after another.'):t('scanHint')}</p>
      <button class="pfab" id="scanX">${t('close')}</button>
    </div>
  </div>`;
@@ -947,11 +971,12 @@ function openScan(){
  const fit=()=>wrap.style.setProperty('--k',Math.min(innerHeight*.86/680,innerWidth*.92/330).toFixed(4));
  fit();addEventListener('resize',fit);
  requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('on')));
- const close=()=>{if(scanStream){scanStream.getTracks().forEach(tr=>tr.stop());scanStream=null}removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450)};
+ const close=()=>{if(scanStream){scanStream.getTracks().forEach(tr=>tr.stop());scanStream=null}removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
+ if(multi)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
  wrap.querySelector('#scanX').addEventListener('click',close);
  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
  const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
- navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(st=>{scanStream=st;v.srcObject=st;v.play();requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
+ navigator.mediaDevices.getUserMedia({video:multi?{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment'}}).then(st=>{scanStream=st;v.srcObject=st;v.play();requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
  function tick(){
   if(!scanStream)return;
   if(v.readyState===v.HAVE_ENOUGH_DATA&&typeof jsQR!=='undefined'){
@@ -959,7 +984,11 @@ function openScan(){
    cx.drawImage(v,0,0,cv.width,cv.height);
    const img=cx.getImageData(0,0,cv.width,cv.height);
    const r=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
-   if(r&&r.data){close();onScan(r.data);return}
+   if(r&&r.data&&multi){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
+    if(c!==last||now-lastT>2500){const k=cntAdd(c),z=serOf(c),m=wrap.querySelector('#scanMsg'),n=z?cntAll(z.s.c).size:0;if(k!=='dup'||c!==last)cntBeep(k==='new');last=c;
+     m.className='cs '+k;m.textContent=k==='new'?`✓ ${c} · \u2066${n} / ${z.s.n}\u2069`:k==='dup'?`${c} ${tr('محسوب من قبل','already counted')} · \u2066${n} / ${z.s.n}\u2069`:k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):tr('هذا الباركود مو من أكياس الجرد: ','Not a count barcode: ')+c}
+    if(c===last)lastT=now}
+   else if(r&&r.data){close();onScan(r.data);return}
   }
   requestAnimationFrame(tick);
  }
@@ -967,6 +996,7 @@ function openScan(){
 function onScan(txt){
  let code=txt.indexOf('MTN-')===0?txt.slice(4):txt;
  code=code.trim().toUpperCase();
+ if(S.page!=='form'&&serOf(code)){const k=cntAdd(code);go('stock',{tab:'count'});toast(k==='new'?tr('انحسب ','Counted ')+code:k==='dup'?code+' '+tr('محسوب من قبل','already counted'):k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):t('unknownBC')+txt);return}
  if(S.page!=='form'&&BY_CODE[code]){go('item',{item:code});return}
  if(BY_CODE[code]){ivAdd(code);ivPaint(code);toast(iName(BY_CODE[code]))}
  else{const err=document.getElementById('fErr');if(err)err.textContent=t('unknownBC')+txt;else toast(t('unknownBC')+txt)}

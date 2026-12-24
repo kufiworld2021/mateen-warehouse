@@ -2,7 +2,7 @@
  * مستودع متين: الربط بين التطبيق والشيت الخاص.
  * ينلصق داخل Apps Script المرتبط بالشيت. ما فيه رموز ولا أسرار: الرموز تنحفظ مشفّرة في إعدادات السكربت.
  */
-var TAB = { items: 'الأصناف', moves: 'الحركات', adj: 'تعديلات الجرد' };
+var TAB = { items: 'الأصناف', moves: 'الحركات', adj: 'تعديلات الجرد', ser: 'سلاسل الباركود', cnt: 'جرد المسح' };
 var ITEM_COLS = 8;   // الكود، الاسم بالعربي، الاسم بالإنجليزي، التصنيف، الرف، الوحدة، رصيد البداية، السعر
 var MOVE_COLS = 17;  // آخر عمود رقم الطلب، يمنع تكرار الفاتورة لو انقطع النت
 var USERS = { radwan: { can: ['in', 'out'] }, nawas: { can: ['in', 'out'] }, ammar: { can: ['out'] } };
@@ -32,6 +32,7 @@ function route_(r) {
     case 'price': return price_(u, r);
     case 'prices': return prices_(u, r);
     case 'stock': return stock_(u, r);
+    case 'count': return count_(u, r);
     case 'pin': return changePin_(u, r);
     case 'logout': props_().deleteProperty('t_' + sha_(r.token)); return { ok: true };
   }
@@ -80,7 +81,7 @@ function can_(u, t) { if ((t !== 'in' && t !== 'out') || USERS[u].can.indexOf(t)
 
 /* ===== القراءة ===== */
 function rows_(tab, cols) {
-  var s = SpreadsheetApp.getActive().getSheetByName(tab), n = s.getLastRow() - 1;
+  var s = SpreadsheetApp.getActive().getSheetByName(tab), n = s ? s.getLastRow() - 1 : 0;
   return n > 0 ? s.getRange(2, 1, n, cols).getValues() : [];
 }
 function items_() {
@@ -98,12 +99,41 @@ function moves_() {
   });
 }
 function all_(u) {
-  return { ok: true, user: u, items: items_(), moves: moves_().map(function (m) { delete m.rid; return m; }) };
+  return { ok: true, user: u, items: items_(), moves: moves_().map(function (m) { delete m.rid; return m; }),
+    series: series_(), counts: counts_() };
 }
 function balance_(code, items, moves) {
   var it = items.filter(function (i) { return i.c === code; })[0], b = it.q || 0;
   moves.forEach(function (m) { if (m.code === code && !m.x) b += m.t === 'in' ? m.qty : -m.qty; });
   return b;
+}
+
+/* ===== الجرد بالمسح: كل كيس له باركود تسلسلي، وينحسب مرة وحدة. ما يغيّر الأرصدة ===== */
+function series_() {   // بداية الكود، الاسم بالعربي، الاسم بالإنجليزي، الرف، آخر رقم
+  return rows_(TAB.ser, 5).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0 }; });
+}
+function counts_() {
+  return rows_(TAB.cnt, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), date: iso_(x[3]), tm: String(x[4]), by: key_(x[5]) }; });
+}
+function count_(u, r) {
+  can_(u, 'in');
+  var ls = r.codes || [], ser = series_(), have = {}, rows = [], bad = [];
+  if (!ls.length || ls.length > 1000) fail_('empty');
+  counts_().forEach(function (x) { have[x.c] = 1; });
+  var d = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), tm = Utilities.formatDate(new Date(), TZ, 'HH:mm');
+  ls.forEach(function (c) {
+    c = String(c);
+    var m = /^([A-Z]{2,5})-(\d{3,4})$/.exec(c), s = m && ser.filter(function (x) { return x.c === m[1]; })[0];
+    if (!s || +m[2] < 1 || +m[2] > s.n) { bad.push(c.slice(0, 20)); return; }
+    if (have[c]) return;
+    have[c] = 1; rows.push([c, safe_(s.ar), s.sh, d, tm, NAMES[u]]);
+  });
+  if (rows.length) {
+    var ss = SpreadsheetApp.getActive();
+    if (!ss.getSheetByName(TAB.cnt)) { ss.insertSheet(TAB.cnt); append_(TAB.cnt, [['الكود', 'الصنف', 'الرف', 'التاريخ', 'الوقت', 'جردها']]); }
+    append_(TAB.cnt, rows);
+  }
+  var o = all_(u); o.added = rows.length; o.bad = bad; return o;
 }
 
 /* ===== الفواتير ===== */

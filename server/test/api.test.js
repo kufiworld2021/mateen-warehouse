@@ -36,6 +36,8 @@ ok(pl([{c:'ACC-001',p:1}],A.token).err==='not_allowed'&&S([{c:'ACC-001',f:101,t:
 ok(S([{c:'ACC-001',f:100,t:50}]).err==='moved'&&S([{c:'ACC-001',f:101,t:-1}]).err==='bad_qty'&&S([{c:'ACC-001',f:101,t:'5'}]).err==='bad_qty'&&S([]).err==='empty');
 r=S([{c:'ACC-001',f:101,t:50},{c:'TST-001',f:null,t:7}]);ok(r.ok&&r.items[0].q===49&&r.items.find(i=>i.c==='TST-001').q===7);ok(T['تعديلات الجرد'].d.length===3&&T['تعديلات الجرد'].d[1][4]===101&&T['تعديلات الجرد'].d[2][4]==='غير محسوب');
 ok(inv(A.token,'out',[{c:'ACC-001',q:51}]).err==='over'&&S([{c:'TST-001',f:null,t:7}]).err==='moved')}
+{T['سلاسل الباركود']=mk([['h'],['PMF','بلاستيك','Plastic','A2',150]]);const C=(codes,tk=N.token)=>post({a:'count',token:tk,codes});r=C(['PMF-001','PMF-002','PMF-001','PMF-151','PMF-000','XX-001','=1']);ok(r.added===2&&r.bad.length===4&&r.counts.length===2&&r.counts[0].by==='nawas'&&r.series[0].n===150);
+r=C(['PMF-002','PMF-150']);ok(r.added===1&&r.counts.length===3&&T['جرد المسح'].d.length===4);ok(C(['PMF-003'],A.token).err==='not_allowed'&&C([]).err==='empty');const b0=r.items[0].q;ok(post({a:'sync',token:N.token}).items[0].q===b0)}
 ok(post({a:'pin',token:A.token,old:'111112',pin:'552901'}).err==='wrong_pin'&&post({a:'pin',token:A.token,old:'730264',pin:'481920'}).err==='pin');
 {const A2=post({a:'login',pin:'730264'}),q=post({a:'pin',token:A.token,old:'730264',pin:'552901'});ok(q.ok&&post({a:'sync',token:q.token}).ok&&post({a:'sync',token:A2.token}).err==='login'&&post({a:'login',pin:'552901'}).user==='ammar'&&post({a:'login',pin:'730264'}).err==='wrong_pin');P['fails']&&delete P['fails'];A.token=q.token}
 ok(post({a:'logout',token:A.token}).ok&&post({a:'sync',token:A.token}).err==='login');
