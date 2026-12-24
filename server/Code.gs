@@ -114,33 +114,63 @@ function series_() {   // بداية الكود، الاسم بالعربي، ا
   return rows_(TAB.ser, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0, it: String(x[5] || '') }; });
 }
 function counts_() {
-  return rows_(TAB.cnt, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), date: iso_(x[3]), tm: String(x[4]), by: key_(x[5]) }; });
+  return rows_(TAB.cnt, 8).filter(function (x) { return x[0]; }).map(function (x) {
+    var o = { c: String(x[0]), date: iso_(x[3]), tm: String(x[4]), by: key_(x[5]) };
+    if (x[6]) o.i = String(x[6]);          // دخل بفاتورة استلام
+    if (x[7]) o.o = String(x[7]);          // طلع بفاتورة صرف
+    return o;
+  });
 }
 function count_(u, r) {
   can_(u, 'in');
-  var ls = r.codes || [], ser = series_(), have = {}, rows = [], bad = [];
+  var ls = r.codes || [], ser = series_(), have = {}, gone = {}, rows = [], bad = [];
   if (!ls.length || ls.length > 1000) fail_('empty');
-  counts_().forEach(function (x) { have[x.c] = 1; });
+  counts_().forEach(function (x) { have[x.c] = 1; if (x.o) gone[x.c] = 1; });
   var d = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), tm = Utilities.formatDate(new Date(), TZ, 'HH:mm');
   ls.forEach(function (c) {
     c = String(c);
     var m = /^([A-Z]{2,5})-(\d{3,4})$/.exec(c), s = m && ser.filter(function (x) { return x.c === m[1]; })[0];
     if (!s || +m[2] < 1 || +m[2] > s.n) { bad.push(c.slice(0, 20)); return; }
     if (have[c]) return;
-    have[c] = 1; rows.push([c, safe_(s.ar), s.sh, d, tm, NAMES[u]]);
+    have[c] = 1; rows.push([c, safe_(s.ar), s.sh, d, tm, NAMES[u], '', '']);
   });
   if (rows.length) {
-    var ss = SpreadsheetApp.getActive();
-    if (!ss.getSheetByName(TAB.cnt)) { ss.insertSheet(TAB.cnt); append_(TAB.cnt, [['الكود', 'الصنف', 'الرف', 'التاريخ', 'الوقت', 'جردها']]); }
-    append_(TAB.cnt, rows);
-    /* عدد الأكياس الممسوحة يصير هو كمية الصنف على رفّه */
+    addPacks_(rows);
+    /* عدد الأكياس الممسوحة اللي ما انصرفت يصير هو كمية الصنف على رفّه */
     var known = {}; items_().forEach(function (i) { known[i.c] = 1; });
     var put = ser.filter(function (s) { return known[s.it] && PLACE.test(s.sh) && rows.some(function (x) { return x[0].indexOf(s.c + '-') === 0; }); }).map(function (s) {
-      return { p: s.sh, c: s.it, u: 'كيس', n: 0, q: Object.keys(have).filter(function (c) { return c.indexOf(s.c + '-') === 0; }).length };
+      return { p: s.sh, c: s.it, u: 'كيس', n: 0, q: Object.keys(have).filter(function (c) { return c.indexOf(s.c + '-') === 0 && !gone[c]; }).length };
     });
     if (put.length) setPlaces_(u, put);
   }
   var o = all_(u); o.added = rows.length; o.bad = bad; return o;
+}
+
+function addPacks_(rows) {
+  var ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(TAB.cnt)) { ss.insertSheet(TAB.cnt); append_(TAB.cnt, [['الكود', 'الصنف', 'الرف', 'التاريخ', 'الوقت', 'جردها', 'فاتورة الاستلام', 'فاتورة الصرف']]); }
+  append_(TAB.cnt, rows);
+}
+/* أكياس الفاتورة: ما يدخل كيس مرتين، وما ينصرف كيس مرتين، ولا ينصرف كيس ما انجرد */
+function packs_(t, l, q, items, moves, ser, all) {
+  var seen = {}, s = l.s || [];
+  if (!Array.isArray(s) || s.length > 1000) fail_('bad_request');
+  s = s.map(function (c) {
+    c = String(c);
+    var m = /^([A-Z]{2,5})-(\d{3,4})$/.exec(c), z = m && ser.filter(function (x) { return x.c === m[1] && x.it === l.c; })[0], a = all[c];
+    if (!z || seen[c] || +m[2] < 1 || +m[2] > z.n) fail_('bad_pack', c.slice(0, 20));
+    seen[c] = 1;
+    if (t === 'in' && a) fail_('pack_in', c);
+    if (t === 'out' && !a) fail_('pack_new', c);
+    if (t === 'out' && a.o) fail_('pack_out', c);
+    return { c: c, ar: z.ar, sh: z.sh };
+  });
+  if (q < s.length) fail_('bad_qty', l.c);
+  if (t === 'out') {   // اللي عليه ملصق كيس لازم ينمسح
+    var here = 0; ser.forEach(function (z) { if (z.it === l.c) for (var c in all) if (!all[c].o && c.indexOf(z.c + '-') === 0) here++; });
+    if (here && q - s.length > Math.max(0, balance_(l.c, items, moves) - here) + 1e-9) fail_('need_packs', l.c);
+  }
+  return s;
 }
 
 /* ===== جرد الأماكن: كل صنف وعدده على كل رف أو طبلية. مجموع الأماكن هو رصيد الصنف ===== */
@@ -205,13 +235,14 @@ function invoice_(u, r) {
   var dup = moves.filter(function (m) { return m.rid === rid; })[0];
   if (dup) { var d = all_(u); d.id = dup.id; d.dup = true; return d; }
   if (!party) fail_('need_party');
+  var ser = series_(), all = {}; counts_().forEach(function (x) { all[x.c] = x; });
   var seen = {}, lines = (r.lines || []).map(function (l) {
     var it = items.filter(function (i) { return i.c === l.c; })[0], q = Math.round(Number(l.q) * 100) / 100;
     if (!it || seen[l.c]) fail_('bad_item', l.c);
     seen[l.c] = 1;
     if (!(q > 0 && q < 1e7)) fail_('bad_qty', l.c);
     if (r.t === 'out' && q > balance_(l.c, items, moves) + 1e-9) fail_('over', l.c);
-    return { it: it, q: q };
+    return { it: it, q: q, s: packs_(r.t, l, q, items, moves, ser, all) };
   });
   if (!lines.length || lines.length > 200) fail_('empty');
   var max = 0; moves.forEach(function (m) { if (m.t === r.t) max = Math.max(max, parseInt(m.id.split('-')[1], 10) || 0); });
@@ -223,7 +254,14 @@ function invoice_(u, r) {
     return [id, r.t === 'in' ? 'استلام' : 'صرف', date, tm, l.it.c, safe_(l.it.ar), l.it.sh, l.q, safe_(party), safe_(ref), safe_(note), NAMES[u], '', '', '', '', rid];
   });
   append_(TAB.moves, rows);
+  var pk = []; lines.forEach(function (l) { pk = pk.concat(l.s); });
+  if (pk.length && r.t === 'in') addPacks_(pk.map(function (x) { return [x.c, safe_(x.ar), x.sh, date, tm, NAMES[u], id, '']; }));
+  if (pk.length && r.t === 'out') { var out = {}; pk.forEach(function (x) { out[x.c] = 1; }); packCol_(function (x) { if (out[String(x[0])]) x[7] = id; }); }
   var o = all_(u); o.id = id; return o;
+}
+function packCol_(f) {
+  var raw = rows_(TAB.cnt, 8); if (!raw.length) return; raw.forEach(f);
+  SpreadsheetApp.getActive().getSheetByName(TAB.cnt).getRange(2, 7, raw.length, 2).setValues(raw.map(function (x) { return [x[6], x[7]]; }));
 }
 function cancel_(u, r) {
   var why = txt_(r.why, 120), moves = moves_(), ls = moves.filter(function (m) { return m.id === r.id; });
@@ -232,9 +270,18 @@ function cancel_(u, r) {
   if (!why) fail_('need_reason');
   if (ls[0].x) return all_(u);
   if (ls[0].t === 'in') { var items = items_(); ls.forEach(function (m) { if (balance_(m.code, items, moves) - m.qty < -1e-9) fail_('used', m.code); }); }
+  if (ls[0].t === 'in') counts_().forEach(function (x) { if (x.i === r.id && x.o) fail_('pack_out', x.c); });
   var s = SpreadsheetApp.getActive().getSheetByName(TAB.moves), raw = rows_(TAB.moves, 1);
   var v = [Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy'), Utilities.formatDate(new Date(), TZ, 'HH:mm'), safe_(why), NAMES[u]];
   raw.forEach(function (x, i) { if (String(x[0]) === r.id) s.getRange(i + 2, 13, 1, 4).setValues([v]); });
+  if (ls[0].t === 'out') packCol_(function (x) { if (String(x[7]) === r.id) x[7] = ''; });   // الأكياس ترجع للمستودع
+  else {
+    var pr = rows_(TAB.cnt, 8), keep = pr.filter(function (x) { return String(x[6]) !== r.id; });
+    if (keep.length < pr.length) {
+      while (keep.length < pr.length) keep.push(['', '', '', '', '', '', '', '']);
+      SpreadsheetApp.getActive().getSheetByName(TAB.cnt).getRange(2, 1, keep.length, 8).setValues(keep);
+    }
+  }
   return all_(u);
 }
 

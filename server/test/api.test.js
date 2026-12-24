@@ -46,7 +46,19 @@ ok(inv(A.token,'out',[{c:'HNG-001',q:5}]).err==='over');
 r=L([{p:'P7',c:'HNG-002',q:1.5,u:'رول'}]);ok(I('HNG-002').sh==='—'&&r.places.find(x=>x.c==='HNG-002').p==='P7');
 ok(L([{p:'P4',c:'HNG-001',q:null},{p:'A2',c:'HNG-001',q:null},{p:'P7',c:'HNG-002',q:null}]).places.length===0);
 ok(L([{p:'A4',c:'HNG-001',q:1,u:'x'}]).err==='bad_request'&&L([{p:'P0',c:'HNG-001',q:1,u:'x'}]).err==='bad_request'&&L([{p:'A1',c:'NO',q:1,u:'x'}]).err==='bad_item'&&L([{p:'A1',c:'HNG-001',q:0,u:'x'}]).err==='bad_qty'&&L([{p:'A1',c:'HNG-001',q:1,u:'x'}],A.token).err==='not_allowed'&&L([]).err==='empty');
-T['سلاسل الباركود'].d[1][5]='HNG-003';r=post({a:'count',token:N.token,codes:['PMF-010']});ok(r.added===1&&I('HNG-003').q===4&&I('HNG-003').sh==='A2'&&I('HNG-003').u==='كيس',JSON.stringify(I('HNG-003')))}
+T['سلاسل الباركود'].d[1][5]='HNG-003';r=post({a:'count',token:N.token,codes:['PMF-010']});ok(r.added===1&&I('HNG-003').q===4&&I('HNG-003').sh==='A2'&&I('HNG-003').u==='كيس',JSON.stringify(I('HNG-003')));
+/* ملصق الكيس في الاستلام والصرف */
+const H=()=>I('HNG-003').q+post({a:'sync',token:N.token}).moves.filter(m=>m.code==='HNG-003'&&!m.x).reduce((a,m)=>a+(m.t==='in'?m.qty:-m.qty),0);
+const vi=(t,q,s,tk=N.token)=>post({a:'invoice',token:tk,t,party:'x',rid:cr.randomUUID(),lines:[{c:'HNG-003',q,s}]}),h0=H();ok(h0===4,h0);
+r=vi('out',1);ok(r.err==='need_packs');r=vi('out',1,['PMF-077']);ok(r.err==='pack_new'&&r.info==='PMF-077');r=vi('out',1,['PMF-001','PMF-002']);ok(r.err==='bad_qty');ok(vi('out',2,['PMF-001','PMF-001']).err==='bad_pack');ok(vi('out',1,['WDL-001']).err==='bad_pack');
+r=vi('out',2,['PMF-001','PMF-002'],A.token);ok(r.ok&&H()===2&&r.counts.find(x=>x.c==='PMF-001').o===r.id);const o1=r.id;ok(vi('out',1,['PMF-001']).err==='pack_out');
+r=vi('in',3,['PMF-020','PMF-021']);ok(r.ok&&H()===5&&r.counts.find(x=>x.c==='PMF-020').i===r.id);const i1=r.id;ok(vi('in',1,['PMF-020']).err==='pack_in'&&vi('in',1,['PMF-001']).err==='pack_in');
+ok(vi('out',2).err==='need_packs');r=vi('out',1);ok(r.ok&&H()===4);
+r=vi('out',1,['PMF-020']);const o2=r.id;ok(r.ok);ok(['pack_out','used'].includes(post({a:'cancel',token:N.token,id:i1,why:'x'}).err));
+post({a:'cancel',token:N.token,id:o2,why:'x'});r=post({a:'cancel',token:N.token,id:o1,why:'x'});ok(r.ok&&!r.counts.some(x=>x.o)&&H()===6);
+r=post({a:'count',token:N.token,codes:['PMF-030']});ok(r.ok&&H()===7,H());
+r=vi('out',1,['PMF-030']);ok(r.ok&&H()===6);r=post({a:'count',token:N.token,codes:['PMF-031']});ok(H()===7&&r.counts.length===8,H()+' '+r.counts.length);
+r=vi('in',1,['PMF-040']);r=post({a:'cancel',token:N.token,id:r.id,why:'x'});ok(r.ok&&!r.counts.some(x=>x.c==='PMF-040')&&r.counts.length===8&&H()===7);ok(vi('in',1,['PMF-040']).ok)}
 ok(post({a:'pin',token:A.token,old:'111112',pin:'552901'}).err==='wrong_pin'&&post({a:'pin',token:A.token,old:'730264',pin:'481920'}).err==='pin');
 {const A2=post({a:'login',pin:'730264'}),q=post({a:'pin',token:A.token,old:'730264',pin:'552901'});ok(q.ok&&post({a:'sync',token:q.token}).ok&&post({a:'sync',token:A2.token}).err==='login'&&post({a:'login',pin:'552901'}).user==='ammar'&&post({a:'login',pin:'730264'}).err==='wrong_pin');P['fails']&&delete P['fails'];A.token=q.token}
 ok(post({a:'logout',token:A.token}).ok&&post({a:'sync',token:A.token}).err==='login');
