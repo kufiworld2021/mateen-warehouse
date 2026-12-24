@@ -484,7 +484,7 @@ function stCount(){const q=load(K_CQ,[]).length+load(K_PQ,[]).length,p=cPl(),R=p
  ${left.length?`<details><summary>${tr('أصناف ما انجردت','Items not counted')} (${left.length})</summary><ul>${left.map(i=>`<li>${esc(iName(i))} <small>${tr('كان في','was in')} <bdi>${esc(i.sh)}</bdi></small></li>`).join('')}</ul></details>`:''}</section>
  ${SERIES.length?`<div class="cntg">${SERIES.map(s=>{const h=cntAll(s.c),n=h.size,miss=[];for(let i=1;i<=s.n;i++){const c=s.c+'-'+String(i).padStart(3,'0');if(!h.has(c))miss.push(i)}
   return `<section class="card cntc"><header><b class="rkb" dir="ltr">${esc(s.sh)}</b><div><h2>${esc(L==='ar'?s.ar:s.en)}</h2><p>${esc(L==='ar'?s.en:s.ar)} · <bdi>MTN-${esc(s.c)}</bdi></p></div></header>
-  <div class="cntn"><strong><bdi dir="ltr">${n} / ${s.n}</bdi></strong><span>${miss.length?`${tr('باقي','Left')} ${miss.length}`:tr('اكتمل الجرد ✓','Count complete ✓')}</span></div>
+  <div class="cntn"><strong><bdi dir="ltr">${n} / ${s.n}</bdi></strong><span>${miss.length?`${tr('باقي','Left')} ${miss.length}`:tr('اكتمل الجرد ✓','Count complete ✓')}${(o=>o?` · ${tr('انصرف','Issued')} ${o}`:'')(COUNTS.filter(x=>x.o&&x.c.startsWith(s.c+'-')).length)}</span></div>
   <div class="cntb"><i style="width:${s.n?n/s.n*100:0}%"></i></div>
   ${miss.length&&mayDo('in')?`<button type="button" class="btn block" data-cscan>${tr('ابدأ المسح','Start scanning')}</button>`:''}
   ${n&&miss.length?`<details><summary>${tr('الأرقام الناقصة','Missing numbers')} (${miss.length})</summary><p dir="ltr">${miss.map(i=>`<span>${String(i).padStart(3,'0')}</span>`).join('')}</p></details>`:''}</section>`}).join('')}</div>`:''}`}
@@ -500,7 +500,7 @@ async function api(o){
  if(!r.ok){if(r.err==='login'&&ME)signOut(tr('انتهى الدخول، اكتب رمزك من جديد.','Session ended, enter your code again.'));throw r}
  return r}
 function apiMsg(e){const i=e&&e.info,n=i&&BY_CODE[i]?iName(BY_CODE[i])+': ':'';
- return ({net:tr('انقطع الاتصال. تأكد من النت وجرّب مرة ثانية، وما بتتكرر الفاتورة.','Connection lost. Check the internet and try again, the invoice will not repeat.'),no_api:tr('الربط لسه ما اكتمل.','Not connected yet.'),wrong_pin:t('wrongPin'),locked:tr('محاولات كثيرة غلط. جرّب بعد '+i+' دقيقة.','Too many wrong tries. Try again in '+i+' min.'),busy:tr('فيه أحد يحفظ الحين، جرّب بعد لحظة.','Someone else is saving, try again in a moment.'),login:tr('اكتب رمزك من جديد.','Enter your code again.'),moved:n+tr('الرصيد تحرك من وقت المراجعة، فما انحفظ شيء. ارفع الملف مرة ثانية.','the balance moved since the review, so nothing was saved. Upload the file again.'),not_allowed:tr('ما عندك صلاحية.','You do not have permission.'),over:n+tr('الموجود أقل من الكمية المطلوبة.','not enough in stock.'),used:n+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.'),exists:tr('فيه صنف بنفس الاسم.','An item with this name exists.'),pin:i})[e&&e.err]||tr('صار خطأ، جرّب مرة ثانية.','Something went wrong, try again.')}
+ return ({net:tr('انقطع الاتصال. تأكد من النت وجرّب مرة ثانية، وما بتتكرر الفاتورة.','Connection lost. Check the internet and try again, the invoice will not repeat.'),no_api:tr('الربط لسه ما اكتمل.','Not connected yet.'),wrong_pin:t('wrongPin'),locked:tr('محاولات كثيرة غلط. جرّب بعد '+i+' دقيقة.','Too many wrong tries. Try again in '+i+' min.'),busy:tr('فيه أحد يحفظ الحين، جرّب بعد لحظة.','Someone else is saving, try again in a moment.'),login:tr('اكتب رمزك من جديد.','Enter your code again.'),moved:n+tr('الرصيد تحرك من وقت المراجعة، فما انحفظ شيء. ارفع الملف مرة ثانية.','the balance moved since the review, so nothing was saved. Upload the file again.'),not_allowed:tr('ما عندك صلاحية.','You do not have permission.'),over:n+tr('الموجود أقل من الكمية المطلوبة.','not enough in stock.'),pack_in:i+tr(' مسجّل بالمستودع من قبل.',' is already in the warehouse.'),pack_out:i+tr(' انصرف من قبل.',' was already issued.'),pack_new:i+tr(' ما انجرد ولا انستلم للحين.',' is not counted or received yet.'),bad_pack:i+tr(' مو من ملصقات هذا الصنف.',' is not a label of this item.'),need_packs:n+tr('امسح ملصق كل كيس طالع.','scan the label of every pack going out.'),used:n+tr('انصرف منه بعد الاستلام، فما ينفع إلغاء الفاتورة.','some of it was already issued, so this invoice cannot be cancelled.'),exists:tr('فيه صنف بنفس الاسم.','An item with this name exists.'),pin:i})[e&&e.err]||tr('صار خطأ، جرّب مرة ثانية.','Something went wrong, try again.')}
 function applyData(o,cached){
  ITEMS.length=0;for(const k in BY_CODE)delete BY_CODE[k];PRICES={};
  o.items.forEach(i=>{ITEMS.push(i);BY_CODE[i.c]=i;if(i.p!==null&&i.p!==undefined)PRICES[i.c]=i.p});
@@ -534,14 +534,29 @@ const dr=ty=>{const d=DRF[ty]=Object.assign({},IVB,{lines:[]},DRF[ty]);d.lines=d
 const drSave=()=>save(K_DRF,DRF);
 const newRid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 const TRASH='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
-const lineBad=(l,ty)=>!(l.q>0)||(ty==='out'&&l.q>balance(l.c)+1e-9);
+const lineBad=(l,ty)=>!!lineInfo(l,ty)[0];
+/* ملصق الكيس في الفاتورة: كل كيس ينضاف مرة وحدة */
+const pkOf=c=>COUNTS.find(x=>x.c===c),pkHere=c=>{const a=SERIES.filter(s=>s.it===c).map(s=>s.c+'-');return COUNTS.filter(x=>!x.o&&a.some(p=>x.c.startsWith(p))).length};
+const pkLoose=c=>Math.max(0,balance(c)-pkHere(c));
+function ivPack(c,ty){const z=serOf(c),it=z&&z.ok&&BY_CODE[z.s.it],p=pkOf(c);
+ if(!it)return ['bad',tr('هذا الرقم مو من الملصقات: ','Not a printed number: ')+c];
+ if(load(K_CQ,[]).includes(c))return ['dup',c+' '+tr('انجرد ولسه ما راح للشيت. انتظر النت شوي.','was counted but not sent yet. Wait for the internet.')];
+ if(ty==='in'&&p)return ['dup',c+' '+(p.o?tr('انصرف من قبل في ','was issued in ')+docNo(p.o):tr('مسجّل بالمستودع من قبل','is already in the warehouse'))];
+ if(ty==='out'&&!p)return ['bad',c+' '+tr('ما انجرد ولا انستلم للحين','is not counted or received yet')];
+ if(ty==='out'&&p.o)return ['dup',c+' '+tr('انصرف من قبل في ','was already issued in ')+docNo(p.o)];
+ const d=dr(ty);let l=d.lines.find(x=>x.c===it.c);if(!l)d.lines.push(l={c:it.c,q:0});l.s=l.s||[];
+ if(l.s.includes(c))return ['dup',c+' '+tr('مضاف بالفاتورة','is already in the invoice')];
+ l.s.push(c);l.q=ty==='out'&&!pkLoose(it.c)?Math.max(l.q||0,l.s.length):(l.q||0)+1;drSave();
+ return ['new','✓ '+c+' · '+iName(it)+' · '+num(l.s.length)]}
 function ivAdd(c,ty){const d=dr(ty||S.ft),l=d.lines.find(x=>x.c===c);if(l)l.q=(l.q||0)+1;else d.lines.push({c,q:1});drSave()}
 function lineInfo(l,ty){const it=BY_CODE[l.c],b=balance(l.c),q=l.q||0,un=counted(it)?'':tr(' (غير محسوب)',' (uncounted)');
  if(!(l.q>0))return [1,tr('اكتب الكمية','Enter the quantity')];
  if(ty==='out'&&q>b+1e-9)return [1,tr('الموجود ','Only ')+num(b)+tr(' بس',' in stock')+un];
+ const s=(l.s||[]).length;if(q<s)return [1,tr('ممسوح '+s+' كيس، والكمية أقل منها','Scanned '+s+' packs, quantity is lower')];
+ if(ty==='out'&&pkHere(l.c)&&q-s>pkLoose(l.c)+1e-9)return [1,tr('امسح ملصق كل كيس طالع. ممسوح ','Scan the label of every pack going out. Scanned ')+s+tr(' من ',' of ')+num(q)];
  return [0,tr('الرصيد ','Balance ')+num(b)+' ← '.replace('←',L==='ar'?'←':'→')+num(ty==='in'?b+q:b-q)+un]}
 function ivLines(){const ty=S.ft,d=dr(ty);
- return d.lines.length?d.lines.map((l,n)=>{const it=BY_CODE[l.c],[bad,txt]=lineInfo(l,ty);return `<div class="ivl ${bad?'bad':''}" data-ivc="${esc(l.c)}"><i class="ivn">${n+1}</i><div class="ivi"><b>${esc(iName(it))}</b><span><em dir="ltr">MTN-${esc(l.c)}</em><small>${it.sh==='—'?t('noRack'):`<bdi>${esc(it.sh)}</bdi>`}</small></span><u>${txt}</u></div><div class="ivq"><button type="button" data-ivs="-1" aria-label="${tr('نقص','Decrease')}">−</button><input type="number" inputmode="decimal" min="0" step="any" data-ivq value="${l.q||''}" aria-label="${t('qtyLbl')} ${esc(iName(it))}"><button type="button" data-ivs="1" aria-label="${tr('زيادة','Increase')}">+</button>${it.u&&it.u!=='—'?`<small>${esc(iUnit(it.u))}</small>`:'<small></small>'}</div><button type="button" class="ivx" data-ivx aria-label="${tr('حذف من الفاتورة','Remove')}">${TRASH}</button></div>`}).join('')
+ return d.lines.length?d.lines.map((l,n)=>{const it=BY_CODE[l.c],[bad,txt]=lineInfo(l,ty);return `<div class="ivl ${bad?'bad':''}" data-ivc="${esc(l.c)}"><i class="ivn">${n+1}</i><div class="ivi"><b>${esc(iName(it))}</b><span><em dir="ltr">MTN-${esc(l.c)}</em><small>${it.sh==='—'?t('noRack'):`<bdi>${esc(it.sh)}</bdi>`}</small></span><u>${txt}</u>${(l.s||[]).length?`<p class="ivpk" dir="ltr">${l.s.map(c=>`<button type="button" data-ivpx="${esc(c)}" aria-label="${tr('شيل ','Remove ')}${esc(c)}">${esc(c)} ×</button>`).join('')}</p>`:''}</div><div class="ivq"><button type="button" data-ivs="-1" aria-label="${tr('نقص','Decrease')}">−</button><input type="number" inputmode="decimal" min="0" step="any" data-ivq value="${l.q||''}" aria-label="${t('qtyLbl')} ${esc(iName(it))}"><button type="button" data-ivs="1" aria-label="${tr('زيادة','Increase')}">+</button>${it.u&&it.u!=='—'?`<small>${esc(iUnit(it.u))}</small>`:'<small></small>'}</div><button type="button" class="ivx" data-ivx aria-label="${tr('حذف من الفاتورة','Remove')}">${TRASH}</button></div>`}).join('')
  :`<div class="ive"><b>${tr('الفاتورة فاضية','The invoice is empty')}</b><span>${tr('ابحث عن الصنف فوق أو امسح باركوده، وضيف قد ما تبي أصناف.','Search above or scan a barcode, and add as many items as you need.')}</span></div>`}
 function ivSum(){const ty=S.ft,d=dr(ty),R=(a,b)=>`<div class="row"><span class="muted">${a}</span><b>${b}</b></div>`;
  return `<div class="ivno ${ty}"><span>${ty==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</span><b dir="ltr">${docNo(nextId(ty))}</b></div>
@@ -554,6 +569,7 @@ function ivTouch(row){const ty=S.ft,l=dr(ty).lines.find(x=>x.c===row.dataset.ivc
 function ivFind(q){const box=document.getElementById('ivR');if(!box)return;const ws=q.trim().toLowerCase().split(/\s+/).filter(Boolean),ty=S.ft,have=new Set(dr(ty).lines.map(l=>l.c));
  const r=ITEMS.filter(i=>{const h=(i.c+' '+i.ar+' '+i.en+' '+i.sh).toLowerCase();return ws.every(w=>h.includes(w))}).slice(0,40);
  box.innerHTML=r.map(i=>`<button type="button" data-ivadd="${esc(i.c)}">${i.sh==='—'?'<b class="rkb nr">—</b>':`<b class="rkb" dir="ltr">${esc(i.sh)}</b>`}<span><b>${esc(iName(i))}</b><em dir="ltr">MTN-${esc(i.c)}</em></span><small>${have.has(i.c)?tr('مضاف ✓','Added ✓'):esc(balTxt(i))}</small></button>`).join('')||`<p class="muted">${t('noRes')}</p>`;
+ {const c=q.trim().toUpperCase().replace(/^MTN-/,'');if(serOf(c))box.innerHTML=`<button type="button" data-ivpk="${esc(c)}"><b class="rkb" dir="ltr">${esc(serOf(c).s.sh)}</b><span><b>${tr('كيس ','Pack ')}<bdi>${esc(c)}</bdi></b><em>${esc(L==='ar'?serOf(c).s.ar:serOf(c).s.en)}</em></span></button>`}
  if(ty==='in')box.innerHTML+=`<button type="button" class="nw" data-ivnew><b>+</b><span><b>${tr('صنف جديد مو موجود بالقائمة','New item not in the list')}</b></span></button>`;
  box.hidden=false}
 V.form=()=>{const isIn=S.ft==='in',d=dr(S.ft),ps=[...new Set(MOVES.filter(m=>m.t===S.ft).map(m=>m.party))];
@@ -576,7 +592,7 @@ async function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
  /* نفس رقم الطلب لو انقطع النت وأعاد المحاولة، فما تتكرر الفاتورة */
  if(!d.rid){d.rid=newRid();drSave()}
  const bt=document.querySelector('[data-ivok]');bt.disabled=true;bt.textContent=tr('يحفظ…','Saving…');
- try{const o=await api({a:'invoice',t:ty,party,ref:d.ref.trim(),note:d.note.trim(),rid:d.rid,lines:d.lines.map(l=>({c:l.c,q:l.q}))});
+ try{const o=await api({a:'invoice',t:ty,party,ref:d.ref.trim(),note:d.note.trim(),rid:d.rid,lines:d.lines.map(l=>({c:l.c,q:l.q,s:l.s||[]}))});
   delete DRF[ty];drSave();applyData(o);toast(o.dup?tr('الفاتورة محفوظة من المحاولة الأولى، راجع أصنافها','Already saved on the first try, check its items'):tr('تم تسجيل الفاتورة ','Invoice saved ')+docNo(o.id));go('doc',{doc:o.id})}
  catch(e){if(document.getElementById('ivS')){ivPaint();document.getElementById('fErr').textContent=apiMsg(e)}else toast(apiMsg(e))}}
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return '—';const isIn=d.t==='in',R=(a,b)=>b?`<div><span>${a}</span><b>${b}</b></div>`:'';
@@ -602,7 +618,7 @@ function newItem(cb){const ks=[...new Set(ITEMS.map(i=>i.k))],us=[...new Set(ITE
  if(ITEMS.some(i=>i.ar===ar))return tr('فيه صنف بنفس الاسم.','An item with this name exists.');
  const o=await api({a:'item',ar,en,k:g('#nK'),sh:g('#nS'),u:g('#nU')});applyData(o);if(cb)setTimeout(()=>cb(o.code),50);else{ivAdd(o.code,'in');ivPaint(o.code)}toast(tr('انضاف الصنف ','Item added ')+'MTN-'+o.code)})}
 document.addEventListener('focusin',e=>{if(e.target.id==='ivQ')ivFind(e.target.value);else{const r=document.getElementById('ivR');if(r&&!r.hidden&&!e.target.closest('.ivf'))r.hidden=true}});
-document.addEventListener('keydown',e=>{if(e.target.id!=='ivQ')return;if(e.key==='Enter'){e.preventDefault();const b=e.target.value.trim()&&document.querySelector('#ivR [data-ivadd]');if(b)b.click()}else if(e.key==='Escape')document.getElementById('ivR').hidden=true});
+document.addEventListener('keydown',e=>{if(e.target.id!=='ivQ')return;if(e.key==='Enter'){e.preventDefault();const b=e.target.value.trim()&&document.querySelector('#ivR [data-ivpk],#ivR [data-ivadd]');if(b)b.click()}else if(e.key==='Escape')document.getElementById('ivR').hidden=true});
 document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='ivQ')ivFind(el.value);
  else if(el.dataset.iv){dr(S.ft)[el.dataset.iv]=el.value;drSave();if(el.dataset.iv==='party')document.getElementById('ivS').innerHTML=ivSum()}
@@ -610,6 +626,8 @@ document.addEventListener('input',e=>{const el=e.target;
 document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  const box=document.getElementById('ivR');if(box&&!box.hidden&&!q('.ivf'))box.hidden=true;
  if(b=q('[data-ivadd]')){ivAdd(b.dataset.ivadd);const i=document.getElementById('ivQ');i.value='';box.hidden=true;ivPaint(b.dataset.ivadd);return}
+ if(b=q('[data-ivpk]')){const x=ivPack(b.dataset.ivpk,S.ft);document.getElementById('ivQ').value='';box.hidden=true;ivPaint();toast(x[1]);return}
+ if(b=q('[data-ivpx]')){const d=dr(S.ft),l=d.lines.find(x=>x.c===b.closest('.ivl').dataset.ivc);l.s=l.s.filter(x=>x!==b.dataset.ivpx);l.q=Math.max(0,(l.q||0)-1);if(!l.q&&!l.s.length)d.lines=d.lines.filter(x=>x!==l);drSave();ivPaint();return}
  if(q('[data-ivnew]')){box.hidden=true;newItem();return}
  if(b=q('[data-ivs]')){const row=b.closest('.ivl'),l=dr(S.ft).lines.find(x=>x.c===row.dataset.ivc);l.q=Math.max(0,Math.round(((l.q||0)+ +b.dataset.ivs)*100)/100);row.querySelector('[data-ivq]').value=l.q||'';drSave();ivTouch(row);return}
  if(b=q('[data-ivx]')){const d=dr(S.ft),c=b.closest('.ivl').dataset.ivc;d.lines=d.lines.filter(x=>x.c!==c);drSave();ivPaint();return}
@@ -1019,11 +1037,11 @@ function openScan(multi,ty){
  fit();addEventListener('resize',fit);
  requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('on')));
  const close=()=>{if(scanStream){scanStream.getTracks().forEach(tr=>tr.stop());scanStream=null}removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
- if(multi)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
+ if(multi||ty)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
  wrap.querySelector('#scanX').addEventListener('click',close);
  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
  const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
- navigator.mediaDevices.getUserMedia({video:multi?{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment'}}).then(st=>{scanStream=st;v.srcObject=st;v.play();requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
+ navigator.mediaDevices.getUserMedia({video:multi||ty?{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment'}}).then(st=>{scanStream=st;v.srcObject=st;v.play();requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
  function tick(){
   if(!scanStream)return;
   if(v.readyState===v.HAVE_ENOUGH_DATA&&typeof jsQR!=='undefined'){
@@ -1040,7 +1058,12 @@ function openScan(multi,ty){
      else{cntBeep(0);say('bad',t('unknownBC')+c)}
      last=c}
     if(c===last)lastT=now}
-   else if(r&&r.data){close();onScan(r.data);return}
+   else if(r&&r.data){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
+    if(S.page==='form'&&serOf(c)){   /* الأكياس تنمسح ورا بعض والكاميرا مفتوحة */
+     if(c!==last||now-lastT>2500){const x=ivPack(c,S.ft),m=wrap.querySelector('#scanMsg');if(x[0]==='new'||c!==last){cntBeep(x[0]==='new');m.className='cs '+x[0];m.textContent=x[1];ivPaint()}last=c}
+     lastT=now}
+    else if(S.page==='form'&&(PLRE.test(c)||!BY_CODE[c])){if(c!==last||now-lastT>2500){cntBeep(0);const m=wrap.querySelector('#scanMsg');m.className='cs bad';m.textContent=PLRE.test(c)?tr('هذا ملصق مكان، امسح ملصق الصنف أو الكيس.','This is a place label, scan the item or pack.'):t('unknownBC')+c;last=c}lastT=now}
+    else{close();onScan(r.data);return}}
   }
   requestAnimationFrame(tick);
  }
@@ -1049,8 +1072,8 @@ function onScan(txt){
  let code=txt.indexOf('MTN-')===0?txt.slice(4):txt;
  code=code.trim().toUpperCase();
  if(PLRE.test(code)){if(S.page==='form'){toast(tr('هذا ملصق مكان، امسح باركود الصنف.','This is a place label, scan the item code.'));return}save(K_CPL,code);go('stock',{tab:'count'});return}
- if(S.page==='form'&&serOf(code)){toast(tr('هذا باركود كيس للجرد. اختر «جرد» من المسح.','This is a pack count code. Choose Count.'));return}
- if(S.page!=='form'&&serOf(code)){const k=cntAdd(code);go('stock',{tab:'count'});toast(k==='new'?tr('انحسب ','Counted ')+code:k==='dup'?code+' '+tr('محسوب من قبل','already counted'):k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):t('unknownBC')+txt);return}
+ if(S.page==='form'&&serOf(code)){const x=ivPack(code,S.ft);ivPaint();toast(x[1]);return}
+ if(serOf(code)){const z=serOf(code),p=pkOf(code);if(z.ok&&BY_CODE[z.s.it])go('item',{item:z.s.it});toast(code+' · '+(!z.ok?tr('مو من الملصقات','not a printed number'):!p?tr('ما انجرد للحين','not counted yet'):p.o?tr('انصرف في ','issued in ')+docNo(p.o):tr('موجود بالمستودع','in the warehouse')));return}
  if(S.page!=='form'&&BY_CODE[code]){go('item',{item:code});return}
  if(BY_CODE[code]){ivAdd(code);ivPaint(code);toast(iName(BY_CODE[code]))}
  else{const err=document.getElementById('fErr');if(err)err.textContent=t('unknownBC')+txt;else toast(t('unknownBC')+txt)}
