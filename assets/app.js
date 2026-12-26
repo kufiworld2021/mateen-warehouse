@@ -1,4 +1,4 @@
-const VER=26;
+const VER=27;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -253,7 +253,7 @@ async function sync(){if(!ME||!TOKEN||document.hidden)return;if(load(K_PQ,[]).le
   if(!document.querySelector('.modal')&&!(document.activeElement&&document.activeElement.matches('input,select,textarea'))&&!S.pbuf)render()}catch(e){}}
 setInterval(sync,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-SYNCED>8000)sync()});
 function signOut(msg){ME=null;TOKEN='';save(K_OK,0);save(K_TOK,'');save(K_DATA,null);save('mtnw_drafts',{});for(const k in DRF)delete DRF[k];ITEMS.length=0;MOVES=[];PRICES={};SERIES=[];COUNTS=[];PLACES=[];CSET=new Set();document.querySelectorAll('.modal').forEach(m=>m.remove());
- window.gateReset&&gateReset();document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');if(msg)document.getElementById('pinErr').textContent=msg}
+ window.gateReset&&gateReset();document.documentElement.classList.remove('in');document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');if(msg)document.getElementById('pinErr').textContent=msg}
 function changePin(){const f=(id,l)=>`<div class="field full"><label for="${id}">${l}</label><input id="${id}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>`;
  modalBox('ivmd',`<h3>${tr('تغيير الرمز','Change code')}</h3><p>${tr('6 أرقام. بعد التغيير تطلع باقي أجهزتك وتدخل بالرمز الجديد.','6 digits. Your other devices are signed out and need the new code.')}</p><div class="form">${f('cO',tr('الرمز الحالي','Current code'))+f('cN',tr('الرمز الجديد','New code'))+f('cR',tr('أعد كتابة الجديد','Repeat the new code'))}</div>`+mBtns(tr('تغيير الرمز','Change code')),async w=>{
  const g=x=>w.querySelector(x).value;if(!/^\d{6}$/.test(g('#cN')))return t('pin4');if(g('#cN')!==g('#cR'))return tr('الرمزين الجديدين مو متطابقين.','The new codes do not match.');
@@ -549,7 +549,7 @@ function onScan(txt){
  cells.forEach((c,i)=>c.addEventListener('click',()=>{buf=buf.slice(0,i);paint()}));
  paint();
 })();
-function start(){document.getElementById('login').classList.add('hide');document.getElementById('app').classList.remove('hide');render()}
+function start(){document.documentElement.classList.add('in');document.getElementById('login').classList.add('hide');document.getElementById('app').classList.remove('hide');render()}
 
 const lb=document.getElementById('langBtn');if(lb)lb.addEventListener('click',()=>{L=L==='ar'?'en':'ar';render();window.gateReset&&gateReset()});
 const db=document.getElementById('darkBtn');if(db)db.addEventListener('click',()=>{const d=document.documentElement;d.setAttribute('data-theme',d.getAttribute('data-theme')==='dark'?'light':'dark');render()});
@@ -561,5 +561,10 @@ render();
 {const u=load(K_OK,0),c=load(K_DATA,null);if(USERS[u]&&TOKEN&&c){ME=u;applyData(c,true);start();sync()}}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* يحدّث نفسه إذا نزلت نسخة جديدة، بدون ما يقاطعك وأنت تمسح أو تكتب فاتورة */
-async function verCheck(){try{const n=+(/v(\d+)/.exec(await(await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text())||[])[1];if(!(n>VER)||S.page==='form'||document.querySelector('.modal,.insd')||sessionStorage.getItem('mtnw_up')==n)return;sessionStorage.setItem('mtnw_up',n);location.replace('./?v='+n)}catch(e){}}
-setTimeout(verCheck,1500);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
+let newVer=false;
+async function verCheck(){if(newVer)return;try{const n=+(/v(\d+)/.exec(await(await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text())||[])[1];newVer=n>VER}catch(e){}}
+/* التحديث ينزل وأنت طالع من التطبيق، فما تشوف الصفحة تعيد نفسها */
+async function verApply(){if(!newVer||S.page==='form'||document.querySelector('.modal,.insd')||load(K_CQ,[]).length||load(K_PQ,[]).length)return;newVer=false;try{for(const k of await caches.keys())if(k.startsWith('mateen-warehouse-'))await caches.delete(k)}catch(e){}location.replace('./')}
+setTimeout(verCheck,4000);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{document.hidden?verApply():verCheck()});
+/* ما نعرف المستخدم رغم إن الرأس توقّع إنه مسجّل: نرجّع شاشة الدخول */
+if(!ME)document.documentElement.classList.remove('in');
