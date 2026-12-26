@@ -1,4 +1,4 @@
-const VER=30;
+const VER=31;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -153,10 +153,10 @@ const tr=(a,e)=>L==='ar'?a:e;
 const SIC={in:'<path d="M12 3v11M7.500 9.500 12 14l4.500-4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',out:'<path d="M12 14V3M7.500 7.500 12 3l4.500 4.500M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',count:'<path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9zM8.500 14l2.500 2.500 4.500-5"/>',view:'<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4-4"/>'};
 const sic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIC[k]}</svg>`;
 const BACK=`<button type="button" class="back" data-home aria-label="رجوع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
-V.home=()=>{const n=load(K_CQ,[]).length+load(K_PQ,[]).length,T=todayISO(),L3=docsOf(MOVES.filter(m=>m.date===T)).reverse().slice(0,4),c=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة','Goods in')],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة','Goods out')],mayDo('in')&&['count',tr('جرد','Count'),tr('عدّ الموجود','Count stock')],['view',tr('عرض صنف','Show item'),tr('رصيده ومكانه','Balance and place')]].filter(Boolean);
+V.home=()=>{const n=load(K_CQ,[]).length+load(K_PQ,[]).length,T=todayISO(),L3=docsOf(MOVES.filter(m=>m.date===T)).reverse().slice(0,4),c=[mayDo('in')&&['in',tr('استلام','IN'),tr('بضاعة داخلة','Receive')],mayDo('out')&&['out',tr('صرف','OUT'),tr('بضاعة طالعة','Issue')],mayDo('in')&&['count',tr('جرد','Count'),tr('عدّ الموجود','Count stock')],['view',tr('عرض صنف','Show item'),tr('رصيده ومكانه','Balance and place')]].filter(Boolean);
  return `${n?`<div class="cntw" role="status"><b>${n} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b><button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
  <div class="sgo">${c.map(x=>`<button type="button" class="sg-${x[0]}" data-go1="${x[0]}">${sic(x[0])}<b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>
- ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}`};
+ ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','IN'):tr('صرف','OUT')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}`};
 V.stock=()=>`<div class="ph shd">${BACK}<h1 class="pt">${tr('الجرد','Count')}</h1></div>${stCount()}`;
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return V.home();
  return `<div class="ph shd">${BACK}<h1 class="pt">${d.t==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1></div>
@@ -422,7 +422,7 @@ const KBD='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="c
  BULB='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function openScan(multi,ty){
  if(!ty&&S.page==='form')ty=S.ft;
- const mode=multi?'count':ty||'view',title={count:tr('جرد','Count'),in:tr('استلام','Receive'),out:tr('صرف','Issue'),view:tr('عرض صنف','Show item')}[mode];
+ const mode=multi?'count':ty||'view',title={count:tr('جرد','Count'),in:tr('استلام','IN'),out:tr('صرف','OUT'),view:tr('عرض صنف','Show item')}[mode];
  const wrap=document.createElement('div');wrap.className='modal scx m-'+mode;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-label',title);
  wrap.innerHTML=`<div class="scv"><video id="scanV" playsinline muted></video><div class="scf" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div class="sct"><button type="button" class="scbk" id="scanX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>${tr('رجوع','Back')}</span></button><b>${title}</b><span class="scb" id="scanT"></span></div>
