@@ -1,4 +1,4 @@
-const VER=29;
+const VER=30;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -206,7 +206,7 @@ function plPick(then){const n={};plRows().forEach(x=>n[x.p]=(n[x.p]||0)+1);const
  w.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(b){plSet(b.dataset.pp);w.querySelector('[data-x]').click();then&&then()}})}
 /* العدد */
 const CU=['كرتون','كيس','حبة','قطعة','علبة','رول','طقم','جوز'],toNum=v=>{const s=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').trim();return /^\d+(\.\d+)?$/.test(s)?Math.round(+s*100)/100:NaN};
-function plQty(c,again){const p=cPl(),it=BY_CODE[c];if(!it)return;if(!p){plPick(()=>plQty(c,again));return}
+function plQty(c,again){if(SERIES.some(s=>s.it===c)){toast(tr('عدد هذا الصنف ينحسب من المسح بس. امسح ملصق الكيس.','This item is counted by scanning only. Scan the pack label.'));return}const p=cPl(),it=BY_CODE[c];if(!it)return;if(!p){plPick(()=>plQty(c,again));return}
  const all=plOf(c),me=all.find(x=>x.p===p),oth=all.filter(x=>x.p!==p),u0=me?me.u:oth.length?oth[0].u:it.u&&it.u!=='—'?it.u:'كرتون',us=[...new Set([u0,...CU])];
  const w=modalBox('ivmd pqty',`<div class="pqh"><b class="rkb" dir="ltr">${esc(p)}</b><div><h3>${esc(iName(it))}</h3><em dir="ltr">MTN-${esc(c)}</em></div></div>
  ${me?`<p class="pqn">${tr('مسجّل هنا','Counted here')}: <b>${num(me.q)} ${esc(iUnit(me.u))}</b>. ${tr('العدد الجديد يحل محله.','The new number replaces it.')}</p>`:''}${oth.length?`<p class="pqn o">${tr('وموجود بعد في','Also in')} ${oth.map(x=>`<bdi>${esc(x.p)}</bdi>: ${num(x.q)}`).join('، ')}</p>`:''}
