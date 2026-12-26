@@ -155,7 +155,7 @@ const BACK=`<button type="button" class="back" data-home aria-label="رجوع"><
 V.home=()=>{const n=load(K_CQ,[]).length+load(K_PQ,[]).length,T=todayISO(),L3=docsOf(MOVES.filter(m=>m.date===T)).reverse().slice(0,4),c=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة','Goods in')],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة','Goods out')],mayDo('in')&&['count',tr('جرد','Count'),tr('عدّ الموجود','Count stock')],['view',tr('عرض صنف','Show item'),tr('رصيده ومكانه','Balance and place')]].filter(Boolean);
  return `${n?`<div class="cntw" role="status"><b>${n} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b><button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
  <div class="sgo">${c.map(x=>`<button type="button" class="sg-${x[0]}" data-go1="${x[0]}">${sic(x[0])}<b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>
- ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}`};
+ ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}`};
 V.stock=()=>`<div class="ph shd">${BACK}<h1 class="pt">${tr('الجرد','Count')}</h1></div>${stCount()}`;
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return V.home();
  return `<div class="ph shd">${BACK}<h1 class="pt">${d.t==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1></div>
@@ -473,20 +473,23 @@ function onScan(txt){
  const cells=[...document.querySelectorAll('.pins i')];
  const err=document.getElementById('pinErr');
  function paint(){cells.forEach((c,i)=>{c.textContent=buf[i]?'•':'';c.classList.toggle('fill',!!buf[i]);c.classList.toggle('on',i===buf.length)})}
+ /* خدمة قوقل تنام إذا ما استخدمها أحد، فنصحّيها أول ما تفتح صفحة الدخول قبل ما يخلص كتابة الرمز */
+ let warmAt=0;const warm=()=>{if(ME||!API_URL||Date.now()-warmAt<60000)return;warmAt=Date.now();fetch(API_URL,{mode:'no-cors',cache:'no-store'}).catch(()=>{warmAt=0})};
+ setTimeout(warm,0);document.addEventListener('visibilitychange',()=>{if(!document.hidden)warm()});
  window.gateReset=()=>{buf='';err.textContent='';paint()};
  async function enter(){
   if(busy)return;
   if(buf.length<6){err.textContent=t('pin4');return}
   busy=true;
-  const p=buf;err.textContent=tr('لحظة…','One moment…');
+  const p=buf;err.textContent=tr('جاري الدخول…','Signing in…');err.classList.add('wait');
   try{const o=await api({a:'login',pin:p});TOKEN=o.token;save(K_TOK,TOKEN);ME=o.user;save(K_OK,ME);applyData(o);S.page='home';err.textContent='';start()}
   catch(e){err.textContent=apiMsg(e)}
-  finally{buf='';busy=false}
+  finally{buf='';busy=false;err.classList.remove('wait')}
   paint();
  }
  function push(k){
   if(k==='⌫'){buf=buf.slice(0,-1);paint();return}
-  if(busy)return;if(buf.length<6){buf+=String(k);err.textContent='';paint();if(buf.length===6)setTimeout(enter,140)}
+  if(busy)return;warm();if(buf.length<6){buf+=String(k);err.textContent='';paint();if(buf.length===6)setTimeout(enter,140)}
  }
  padEl.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&b.dataset.k!=='')push(b.dataset.k)});
  document.addEventListener('keydown',e=>{
