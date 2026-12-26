@@ -1,5 +1,5 @@
 /* الواجهة تفتح بسرعة ولو النت ضعيف. البيانات دايم من الشيت، ما تنحفظ هنا */
-const C='mateen-warehouse-v18';
+const C='mateen-warehouse-v19';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mateen-warehouse-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);

@@ -1,7 +1,7 @@
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
- appName:['مسح مستودع متين','Warehouse scan'],appName0:['مستودع متين','Mateen Warehouse'], wms:['نظام إدارة مستودع المصنع','Factory warehouse management'],
+ appName:['مسح مستودع متين','Mateen Warehouse Scan'],appName0:['مستودع متين','Mateen Warehouse'], wms:['نظام إدارة مستودع المصنع','Factory warehouse management'],
  enterPin:['أدخل رمز الدخول','Enter access code'], enter:['دخول','Sign in'],
  wrongPin:['رمز غير صحيح','Wrong code'], pin4:['أدخل الرمز المكوّن من 6 أرقام','Enter the 6-digit code'],
  internal:['نظام داخلي — مصنع متين للصناعات الخشبية','Internal — Mateen Wood Industries'],
