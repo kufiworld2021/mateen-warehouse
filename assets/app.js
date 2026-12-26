@@ -1,4 +1,4 @@
-const VER=27;
+const VER=28;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -370,6 +370,13 @@ document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
  if(q('[data-ivok]')){ivConfirm();return}
  if(b=q('[data-ivcancel]'))ivCancel(b.dataset.ivcancel)});
 /* ===== render ===== */
+/* قائمة الحساب: أيقونة واسم لكل خيار */
+function menuPaint(){const g=i=>document.getElementById(i),lb=g('langBtn');if(!lb||!ME)return;
+ const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`,row=(ic,a,b)=>`<i>${ic}</i><span>${a}${b?`<small>${b}</small>`:''}</span>`;
+ g('umA').textContent=byName(ME).trim().charAt(0);g('umN').textContent=byName(ME);g('umR').textContent=mayDo('in')?tr('استلام وصرف وجرد','Receive, issue, count'):tr('صرف فقط','Issue only');
+ lb.hidden=ME==='radwan';lb.innerHTML=row(`<em>${L==='ar'?'EN':'ع'}</em>`,L==='ar'?'English':'العربية',tr('تغيير اللغة','Change language'));
+ document.querySelector('#userPop [data-chpin]').innerHTML=row(I('<circle cx="8" cy="15.500" r="4.500"/><path d="m11.300 12.200 8.200-8.200M16 7.500l3 3M13.300 10.200l2 2"/>'),tr('تغيير الرمز','Change code'),tr('رمز الدخول','Sign-in code'));
+ g('outBtn').innerHTML=row(I('<path d="M10 4H6.500A2.500 2.500 0 0 0 4 6.500v11A2.500 2.500 0 0 0 6.500 20H10M15.500 16.500 20 12l-4.500-4.500M20 12H9.500"/>'),tr('تسجيل الخروج','Sign out'))}
 function render(){
  {const c=(USERS[ME]||{}).can;c?document.documentElement.setAttribute('data-can',c):document.documentElement.removeAttribute('data-can')}
  if(ME==='radwan')L='ar'; /* يوزر رضوان عربي فقط */
@@ -381,10 +388,10 @@ function render(){
   sun:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   out:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/></svg>'
  };
- const lb=document.getElementById('langBtn');if(lb){lb.hidden=ME==='radwan';if(lb.dataset.txt)lb.textContent=L==='ar'?'EN':'ع';else if(lb.dataset.ico)lb.innerHTML=ICO.globe;else lb.textContent=lb.dataset.mini?'🌐':(L==='ar'?'🌐 English':'🌐 عربي')}
+ menuPaint();
  const dark=document.documentElement.getAttribute('data-theme')==='dark';
  const db=document.getElementById('darkBtn');if(db){if(db.dataset.ico)db.innerHTML=dark?ICO.sun:ICO.moon;else db.textContent=db.dataset.mini?(dark?'☀️':'🌙'):(dark?t('sunny'):t('dark'))}
- const ob=document.getElementById('outBtn');if(ob){if(ob.dataset.ico)ob.innerHTML=ICO.out;else ob.textContent=ob.dataset.mini?'⎋':t('logout')}
+
  const be=document.getElementById('btnEnter');if(be)be.textContent=t('enter');
  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',navOf(S.page)===b.dataset.nav));
  const main=document.getElementById('main');const pl0=main&&main.querySelector('.plist'),plK=[S.pf,S.qp].join('|'),plT=pl0&&pl0.dataset.k===plK?pl0.scrollTop:0;
