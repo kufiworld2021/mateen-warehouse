@@ -24,3 +24,4 @@
 .insc li{counter-increment:s;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:600;line-height:1.5}.insc li:before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;background:#5B6B3B;color:#fff;display:grid;place-items:center}.insc li svg{vertical-align:middle;color:#2566D8}
 .insc>button,.insc>a{min-height:52px;border-radius:16px;font-size:16px;font-weight:700;display:grid;place-items:center;text-decoration:none;cursor:pointer;word-break:break-all}.insg{background:#5B6B3B;color:#fff}.insk{background:#DFF0DB;color:#2B4A1E}.insx{background:#F1F3E8;color:#2B2F1C}
 #pinErr.wait{color:#4F6B22!important}
+.scanov .torch{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 22px;border-radius:999px;background:rgba(20,24,12,.72);color:#fff;font-weight:700;font-size:15px;border:1px solid rgba(255,255,255,.35)}.scanov .torch[aria-pressed=true]{background:#C6E05B;color:#1E2412}

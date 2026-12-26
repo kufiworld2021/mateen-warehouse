@@ -398,6 +398,11 @@ function render(){
 function topMid(){const m=document.querySelector('.mid');if(m)m.scrollTop=0;window.scrollTo(0,0)}
 function go(p,o){if(p==='form'){const f=(o&&o.ft)||S.ft;if(!mayDo(f))o={...(o||{}),ft:USERS[ME].can}}S.page=p;if(o){if(o.ft)S.ft=o.ft;if(o.pre&&BY_CODE[o.pre]&&p==='form'&&!dr(S.ft).lines.some(l=>l.c===o.pre))ivAdd(o.pre);if(o.doc!==undefined)S.doc=o.doc;if(o.item!==undefined)S.item=o.item;if(o.tab){S.tab=o.tab;if(o.tab==='shelves')S.sv=o.sv||'home';if(o.tab==='labels')S.lv='home';if(o.tab==='price')S.pv='home'}if(o.lf)S.lf=o.lf}window.scrollTo(0,0);render()}
 
+/* ===== قارئ الباركود: zxing يقرأ الملصق الحقيقي ولو مايل أو الصورة مو صافية ===== */
+let zxOK=false,zxErr=false;
+function zxLoad(){if(zxOK||zxLoad.p)return zxLoad.p;return zxLoad.p=(async()=>{try{await ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,d)=>f.endsWith('.wasm')?new URL('assets/reader/zxing_reader.wasm',document.baseURI).href:d+f},fireImmediately:true});zxOK=true;zxErr=false}catch(e){zxErr=true;zxLoad.p=null}})()}
+async function zxRead(img){const a=await ZXingWASM.readBarcodes(img,{formats:['QRCode'],tryHarder:true,tryInvert:false,maxNumberOfSymbols:1});return a.length&&a[0].text?{data:a[0].text}:null}
+if(window.ZXingWASM)setTimeout(zxLoad,300);
 /* ===== المسح ===== */
 let scanStream=null;
 /* أول شي نسأله: المسح لأي شي؟ */
@@ -427,14 +432,21 @@ function openScan(multi,ty){
  wrap.querySelector('#scanX').addEventListener('click',close);
  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
  const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
- navigator.mediaDevices.getUserMedia({video:multi||ty?{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment'}}).then(st=>{scanStream=st;v.srcObject=st;v.play();requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
- function tick(){
-  if(!scanStream)return;
-  if(v.readyState===v.HAVE_ENOUGH_DATA&&typeof jsQR!=='undefined'){
-   cv.width=v.videoWidth;cv.height=v.videoHeight;
-   cx.drawImage(v,0,0,cv.width,cv.height);
-   const img=cx.getImageData(0,0,cv.width,cv.height);
-   const r=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+ navigator.mediaDevices.getUserMedia({video:multi||ty?{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}}).then(st=>{if(!wrap.isConnected){st.getTracks().forEach(x=>x.stop());return}scanStream=st;v.srcObject=st;v.play();zxLoad();camTune(st.getVideoTracks()[0]);requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
+ /* تركيز مستمر وتقريب بسيط عشان الملصق الصغير، وزر إضاءة إذا الجوال يدعمها */
+ function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{},a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if(c.zoom&&c.zoom.max>=1.6)a.zoom=Math.max(c.zoom.min,1.6);if(Object.keys(a).length)k.applyConstraints({advanced:[a]}).catch(()=>{});
+  if(c.torch){const b=document.createElement('button');b.type='button';b.className='torch';b.setAttribute('aria-pressed','false');b.textContent=tr('إضاءة','Light');b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';k.applyConstraints({advanced:[{torch:on}]}).then(()=>b.setAttribute('aria-pressed',on)).catch(()=>{})};wrap.querySelector('.pview').append(b)}}catch(e){}}
+ let nf=0;
+ async function tick(){
+  if(!scanStream||!wrap.isConnected)return;
+  if(v.readyState===v.HAVE_ENOUGH_DATA&&(zxOK||zxErr)){
+   /* أغلب اللقطات من وسط الكاميرا، وكل رابع لقطة كاملة */
+   const W=v.videoWidth,H=v.videoHeight,full=++nf%4===0,sd=Math.min(W,H),k=Math.min(1,(full?1600:1080)/(full?Math.max(W,H):sd)),sw=full?W:sd,sh=full?H:sd;
+   cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
+   cx.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
+   const img=cx.getImageData(0,0,cv.width,cv.height);let r=null;
+   try{r=zxOK?await zxRead(img):typeof jsQR!=='undefined'?jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'}):null}catch(e){}
+   if(!scanStream||!wrap.isConnected)return;
    if(r&&r.data&&multi){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
     if(c!==last||now-lastT>2500){const m=wrap.querySelector('#scanMsg'),say=(k,x)=>{m.className='cs '+k;m.textContent=x};
      if(PLRE.test(c)){plSet(c);cntBeep(1);say('new',tr('المكان الحين: ','Place now: ')+c)}
