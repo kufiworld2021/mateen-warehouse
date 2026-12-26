@@ -413,7 +413,7 @@ function openScan(multi,ty){
      <div class="pview"><video id="scanV" playsinline muted></video>
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
      </div>
-     <p id="scanMsg" role="status">${multi?(cPl()?tr('المكان: '+cPl()+'. امسح الصنف، أو ملصق رف ثاني.','Place: '+cPl()+'. Scan an item, or another shelf label.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
+     <p id="scanMsg" role="status">${multi?(cPl()?tr('أنت في '+cPl()+'. امسح باركود الكيس أو الكرتون.','You are at '+cPl()+'. Scan the bag or carton barcode.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
      <button class="pfab" id="scanX">${t('close')}</button>
    </div>
  </div>`;
