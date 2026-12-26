@@ -1,4 +1,4 @@
-const VER=25;
+const VER=26;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -156,7 +156,7 @@ const BACK=`<button type="button" class="back" data-home aria-label="رجوع"><
 V.home=()=>{const n=load(K_CQ,[]).length+load(K_PQ,[]).length,T=todayISO(),L3=docsOf(MOVES.filter(m=>m.date===T)).reverse().slice(0,4),c=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة','Goods in')],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة','Goods out')],mayDo('in')&&['count',tr('جرد','Count'),tr('عدّ الموجود','Count stock')],['view',tr('عرض صنف','Show item'),tr('رصيده ومكانه','Balance and place')]].filter(Boolean);
  return `${n?`<div class="cntw" role="status"><b>${n} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b><button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
  <div class="sgo">${c.map(x=>`<button type="button" class="sg-${x[0]}" data-go1="${x[0]}">${sic(x[0])}<b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>
- ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}<p class="ver">${tr('نسخة ','Version ')+VER}</p>`};
+ ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}`};
 V.stock=()=>`<div class="ph shd">${BACK}<h1 class="pt">${tr('الجرد','Count')}</h1></div>${stCount()}`;
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return V.home();
  return `<div class="ph shd">${BACK}<h1 class="pt">${d.t==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1></div>
@@ -169,7 +169,7 @@ V.item=()=>{const it=BY_CODE[S.item];if(!it)return V.home();const l=plOf(it.c);
  ${l.length?l.map(x=>`<div class="sl"><span><b>${tr('المكان','Place')} <bdi class="rkb" dir="ltr">${esc(x.p)}</bdi></b><em>${tr('آخر جرد','Last count')}</em></span><strong>${num(x.q)}</strong></div>`).join(''):`<div class="sl"><span><b>${tr('المكان','Place')}</b></span><strong>${esc(it.sh)}</strong></div>`}</div>
  <button type="button" class="btn block sbig" data-go1="view">${tr('امسح صنف ثاني','Scan another item')}</button>`};
 /* يبدأ المسح من أول ضغطة */
-function scanGo(k){if(k==='in'||k==='out'){go('form',{ft:k});openScan(false,k)}else if(k==='count'){go('stock',{tab:'count'});cPl()?openScan(true):plPick(()=>openScan(true))}else{if(S.page==='form')go('home');openScan()}}
+function scanGo(k){if(k==='in'||k==='out'){go('form',{ft:k});openScan(false,k)}else if(k==='count'){scPl='';go('stock',{tab:'count'});openScan(true)}else{if(S.page==='form')go('home');openScan()}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go1]'),d=e.target.closest('[data-doc1]');
  if(a)scanGo(a.dataset.go1);else if(d)go('doc',{doc:d.dataset.doc1});else if(e.target.closest('[data-home]')){go('home');sync()}else if(e.target.closest('#btnScan'))openScan();
  else{const f=e.target.closest('[data-form]');if(f){if(!mayDo(f.dataset.form))denied(f.dataset.form);else go('form',{ft:f.dataset.form})}}
@@ -219,21 +219,15 @@ function plFind(q){const box=document.getElementById('cR');if(!box)return;const 
  const l=ITEMS.filter(i=>{const h=(i.c+' '+i.ar+' '+i.en).toLowerCase();return ws.every(x=>h.includes(x))}).slice(0,25);
  box.innerHTML=l.map(i=>`<button type="button" data-cq="${esc(i.c)}"><span><b>${esc(iName(i))}</b><em dir="ltr">MTN-${esc(i.c)}</em></span></button>`).join('')+`<button type="button" data-cnew><span><b>+ ${tr('صنف جديد مو موجود بالقائمة','New item not in the list')}</b></span></button>`}
 document.addEventListener('input',e=>{if(e.target.id==='cQ')plFind(e.target.value)});
-function stCount(){const q=load(K_CQ,[]).length+load(K_PQ,[]).length,p=cPl(),R=plRows(),here=R.filter(x=>x.p===p),done=new Set(R.map(x=>x.c)),left=ITEMS.filter(i=>!done.has(i.c)),pls=[...new Set(R.map(x=>x.p))].sort((a,b)=>isPal(a)-isPal(b)||a.localeCompare(b,'en',{numeric:true})),ok=mayDo('in');
+function stCount(){const q=load(K_CQ,[]).length+load(K_PQ,[]).length,R=plRows(),ok=mayDo('in'),own=new Set(SERIES.map(x=>x.it)),
+ a=SERIES.map(s=>({s,n:cntAll(s.c).size,o:COUNTS.filter(x=>x.o&&x.c.startsWith(s.c+'-')).length})),go1=a.filter(x=>x.n),rest=a.filter(x=>!x.n),oth=R.filter(x=>!own.has(x.c));
+ const row=x=>{const s=x.s,left=[];if(x.n&&x.n<s.n){const h=cntAll(s.c);for(let i=1;i<=s.n;i++){const c=String(i).padStart(3,'0');if(!h.has(s.c+'-'+c))left.push(c)}}
+  return `<section class="card ccd ${x.n>=s.n?'full':''}"><b class="scsh" dir="ltr">${esc(s.sh)}</b><div><b>${esc(L==='ar'?s.ar:s.en)}</b><span>${x.n>=s.n?tr('اكتمل ✓','Complete ✓'):x.n?`${tr('باقي','Left')} ${num(s.n-x.n)} ${esc(iUnit(s.u||''))}`:`${num(s.n)} ${esc(iUnit(s.u||''))}`}${x.o?` · ${tr('انصرف','Issued')} ${x.o}`:''}</span></div><strong dir="ltr">${num(x.n)}<small>/ ${num(s.n)}</small></strong><i class="scp"><u style="width:${s.n?x.n/s.n*100:0}%"></u></i>${left.length&&left.length<=60?`<details><summary>${tr('الأرقام الباقية','Numbers left')}</summary><p dir="ltr">${left.map(c=>`<span>${c}</span>`).join('')}</p></details>`:''}</section>`};
  return `${q?`<div class="cntw" role="status"><b>${q} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b>${S.cerr?`<span>${esc(S.cerr)}</span>`:''}<button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
- <div class="cpl"><button type="button" class="cplb" data-ppick ${ok?'':'disabled'}><span>${tr('المكان الحين','Current place')}</span><b dir="ltr">${p||'؟'}</b><em>${p?plWhere(p):tr('اضغط واختر الرف أو الطبلية','Tap to pick a shelf or pallet')}</em></button>
- <div class="cpla">${ok?`<button type="button" class="btn" data-cscan>${tr('امسح الأصناف','Scan items')}</button><div class="cfs"><input id="cQ" autocomplete="off" placeholder="${tr('أو اكتب اسم الصنف','Or type the item name')}" aria-label="${tr('ابحث عن صنف','Search item')}"><div id="cR" class="ivr" hidden></div></div>`:`<p>${tr('الجرد لأمين المستودع.','Counting is for the warehouse keeper.')}</p>`}</div></div>
- ${p?`<section class="card cph"><header><h2>${tr('على','On')} <bdi>${p}</bdi></h2><span class="cnt">${here.length} ${t('itemsN')}</span></header>${here.length?here.map(x=>`<button type="button" class="cpr" data-cq="${esc(x.c)}" ${ok?'':'disabled'}><span><b>${esc(iName(BY_CODE[x.c]))}</b><em>${x.n?`1 ${esc(iUnit(x.u))} = ${num(x.n)} · ${tr('الإجمالي','Total')} ${num(Math.round(x.n*x.q*100)/100)}`:`<bdi>MTN-${esc(x.c)}</bdi>`}</em></span><strong>${num(x.q)}<small>${esc(iUnit(x.u))}</small></strong></button>`).join(''):`<p>${tr('ما سجّلت شي هنا للحين. امسح أول صنف.','Nothing counted here yet. Scan the first item.')}</p>`}</section>`:''}
- <section class="card cph"><header><h2>${tr('تقدّم الجرد','Progress')}</h2><span class="cnt"><bdi dir="ltr">${done.size} / ${ITEMS.length}</bdi></span></header><div class="cntb"><i style="width:${ITEMS.length?done.size/ITEMS.length*100:0}%"></i></div>
- ${pls.length?`<div class="cps">${pls.map(x=>`<button type="button" data-psee="${x}" class="${x===p?'on':''}"><b dir="ltr">${x}</b><small>${R.filter(y=>y.p===x).length}</small></button>`).join('')}</div>`:''}
- ${left.length?`<details><summary>${tr('أصناف ما انجردت','Items not counted')} (${left.length})</summary><ul>${left.map(i=>`<li>${esc(iName(i))} <small>${tr('كان في','was in')} <bdi>${esc(i.sh)}</bdi></small></li>`).join('')}</ul></details>`:''}</section>
- ${SERIES.length?`<div class="cntg">${SERIES.map(s=>{const h=cntAll(s.c),n=h.size,miss=[];for(let i=1;i<=s.n;i++){const c=s.c+'-'+String(i).padStart(3,'0');if(!h.has(c))miss.push(i)}
-  return `<section class="card cntc"><header><b class="rkb" dir="ltr">${esc(s.sh)}</b><div><h2>${esc(L==='ar'?s.ar:s.en)}</h2><p>${esc(L==='ar'?s.en:s.ar)} · <bdi>MTN-${esc(s.c)}</bdi></p></div></header>
-  <div class="cntn"><strong><bdi dir="ltr">${n} / ${s.n}</bdi></strong><span>${miss.length?`${tr('باقي','Left')} ${miss.length}`:tr('اكتمل الجرد ✓','Count complete ✓')}${(o=>o?` · ${tr('انصرف','Issued')} ${o}`:'')(COUNTS.filter(x=>x.o&&x.c.startsWith(s.c+'-')).length)}</span></div>
-  <div class="cntb"><i style="width:${s.n?n/s.n*100:0}%"></i></div>
-  ${miss.length&&mayDo('in')?`<button type="button" class="btn block" data-cscan>${tr('ابدأ المسح','Start scanning')}</button>`:''}
-  ${n&&miss.length?`<details><summary>${tr('الأرقام الناقصة','Missing numbers')} (${miss.length})</summary><p dir="ltr">${miss.map(i=>`<span>${String(i).padStart(3,'0')}</span>`).join('')}</p></details>`:''}</section>`}).join('')}</div>`:''}`}
-document.addEventListener('click',e=>{if(e.target.closest('[data-cscan]'))openScan(true);else if(e.target.closest('[data-cpush]')){plPush();cntPush()}else if(e.target.closest('[data-ppick]'))plPick();else if(e.target.closest('[data-cnew]'))newItem(c=>plQty(c));else{const q=e.target.closest('[data-cq]'),s=e.target.closest('[data-psee]');if(q)plQty(q.dataset.cq);else if(s)plSet(s.dataset.psee)}});
+ ${ok?`<button type="button" class="scgo" data-cscan>${SCI}<span>${tr('امسح الباركود','Scan barcode')}</span></button>`:`<p>${tr('الجرد لأمين المستودع.','Counting is for the warehouse keeper.')}</p>`}
+ ${go1.length||oth.length?`<h2 class="cch">${tr('انجرد','Counted')}</h2>`+go1.map(row).join('')+oth.map(x=>`<button type="button" class="card ccd" data-psee="${esc(x.p)}" data-cq="${esc(x.c)}"><b class="scsh" dir="ltr">${esc(x.p)}</b><div><b>${esc(iName(BY_CODE[x.c]))}</b><span dir="ltr">MTN-${esc(x.c)}</span></div><strong>${num(x.q)}<small>${esc(iUnit(x.u))}</small></strong></button>`).join(''):''}
+ ${rest.length?`<h2 class="cch">${tr('باقي ما انجرد','Not counted yet')}</h2>`+rest.map(row).join(''):''}`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-cscan]')){scPl='';openScan(true)}else if(e.target.closest('[data-cpush]')){plPush();cntPush()}else if(e.target.closest('[data-ppick]'))plPick();else if(e.target.closest('[data-cnew]'))newItem(c=>plQty(c));else{const q=e.target.closest('[data-cq]'),s=e.target.closest('[data-psee]');if(q){if(s)save(K_CPL,s.dataset.psee);plQty(q.dataset.cq)}else if(s)plSet(s.dataset.psee)}});
 let cntAC;function cntBeep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();const o=cntAC.createOscillator(),g=cntAC.createGain();o.frequency.value=ok?1250:300;g.gain.value=.12;o.connect(g);g.connect(cntAC.destination);o.start();o.stop(cntAC.currentTime+(ok?.09:.25))}catch(e){}}
 
 /* ===== الربط مع الشيت الخاص ===== */
@@ -302,13 +296,8 @@ function lineInfo(l,ty){const it=BY_CODE[l.c],b=balance(l.c),q=l.q||0,un=counted
  return [0,tr('الرصيد ','Balance ')+num(b)+' ← '.replace('←',L==='ar'?'←':'→')+num(ty==='in'?b+q:b-q)+un]}
 function ivLines(){const ty=S.ft,d=dr(ty);
  return d.lines.length?d.lines.map((l,n)=>{const it=BY_CODE[l.c],[bad,txt]=lineInfo(l,ty);return `<div class="ivl ${bad?'bad':''}" data-ivc="${esc(l.c)}"><i class="ivn">${n+1}</i><div class="ivi"><b>${esc(iName(it))}</b><span><em dir="ltr">MTN-${esc(l.c)}</em><small>${it.sh==='—'?t('noRack'):`<bdi>${esc(it.sh)}</bdi>`}</small></span><u>${txt}</u>${(l.s||[]).length?`<p class="ivpk" dir="ltr">${l.s.map(c=>`<button type="button" data-ivpx="${esc(c)}" aria-label="${tr('شيل ','Remove ')}${esc(c)}">${esc(c)} ×</button>`).join('')}</p>`:''}</div><div class="ivq"><button type="button" data-ivs="-1" aria-label="${tr('نقص','Decrease')}">−</button><input type="number" inputmode="decimal" min="0" step="any" data-ivq value="${l.q||''}" aria-label="${t('qtyLbl')} ${esc(iName(it))}"><button type="button" data-ivs="1" aria-label="${tr('زيادة','Increase')}">+</button>${it.u&&it.u!=='—'?`<small>${esc(iUnit(it.u))}</small>`:'<small></small>'}</div><button type="button" class="ivx" data-ivx aria-label="${tr('حذف من الفاتورة','Remove')}">${TRASH}</button></div>`}).join('')
- :`<div class="ive"><b>${tr('الفاتورة فاضية','The invoice is empty')}</b><span>${tr('ابحث عن الصنف فوق أو امسح باركوده، وضيف قد ما تبي أصناف.','Search above or scan a barcode, and add as many items as you need.')}</span></div>`}
-function ivSum(){const ty=S.ft,d=dr(ty),R=(a,b)=>`<div class="row"><span class="muted">${a}</span><b>${b}</b></div>`;
- return `<div class="ivno ${ty}"><span>${ty==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</span><b dir="ltr">${docNo(nextId(ty))}</b></div>
- ${R(tr('المسؤول','By'),esc(byName(ME)))}${R(t('dateL'),`<span class="num">${todayDMY()}</span>`)}${R(tr('الوقت','Time'),`<bdi class="num" dir="ltr" data-now>${fmtT(nowHM())}</bdi>`)}${R(ty==='in'?t('supplier'):t('beneficiary'),esc(d.party.trim())||'—')}${R(tr('عدد الأصناف','Items'),d.lines.length)}
- <div class="ferr" id="fErr" role="alert"></div>
- <button type="button" class="btn block" data-ivok>${tr('تأكيد الفاتورة','Confirm invoice')}</button>
- ${d.lines.length||d.party||d.ref||d.note?`<button type="button" class="btn sec block" data-ivclr>${tr('تفريغ الفاتورة','Clear')}</button>`:''}`}
+ :`<div class="ive"><b>${tr('الفاتورة فاضية','The invoice is empty')}</b><span>${tr('امسح الباركود، ويطلع الصنف ورفّه هنا لحاله.','Scan a barcode and the item with its shelf shows here.')}</span></div>`}
+function ivSum(){const d=dr(S.ft);return `<div class="ferr" id="fErr" role="alert"></div><button type="button" class="btn block sbig" data-ivok ${d.lines.length?'':'disabled'}>${tr('احفظ الفاتورة','Save invoice')}${d.lines.length?' · '+cntItems(d.lines.length):''}</button>${d.lines.length?`<button type="button" class="btn sec block" data-ivclr>${tr('تفريغ','Clear')}</button>`:''}`}
 function ivPaint(focus){const a=document.getElementById('ivL'),b=document.getElementById('ivS');if(!a)return;a.innerHTML=ivLines();b.innerHTML=ivSum();if(focus){const i=a.querySelector(`[data-ivc="${focus}"] [data-ivq]`);if(i&&!matchMedia('(max-width:900px)').matches){i.focus();i.select()}}}
 function ivTouch(row){const ty=S.ft,l=dr(ty).lines.find(x=>x.c===row.dataset.ivc),[bad,txt]=lineInfo(l,ty);row.classList.toggle('bad',!!bad);row.querySelector('u').textContent=txt;const e=document.getElementById('fErr');if(e)e.textContent=''}
 function ivFind(q){const box=document.getElementById('ivR');if(!box)return;const ws=q.trim().toLowerCase().split(/\s+/).filter(Boolean),ty=S.ft,have=new Set(dr(ty).lines.map(l=>l.c));
@@ -329,7 +318,15 @@ V.form0=()=>{const isIn=S.ft==='in',d=dr(S.ft),ps=[...new Set(MOVES.filter(m=>m.
    <div class="ivf"><label class="srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ivQ" autocomplete="off" placeholder="${tr('ابحث وضيف صنف: الاسم أو الكود أو الرف','Search to add: name, code or ROFF')}" aria-label="${tr('ابحث وضيف صنف','Search to add an item')}"></label><button type="button" class="btn sec" id="btnScan" aria-label="${tr('مسح الباركود','Scan barcode')}" title="${tr('مسح الباركود','Scan barcode')}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9v6M12 9v6M16 9v6"/></svg></button><div class="ivr" id="ivR" hidden></div></div>
    <div id="ivL">${ivLines()}</div></div></div>
   <div class="card prev ivs" id="ivS">${ivSum()}</div></div>`};
-V.form=()=>`<div class="shd">${BACK}</div>`+V.form0();
+V.form=()=>{const isIn=S.ft==='in',d=dr(S.ft),ps=[...new Set(MOVES.filter(m=>m.t===S.ft&&!m.x).map(m=>m.party).reverse())].slice(0,5);
+ return `<div class="ph shd">${BACK}<h1 class="pt">${isIn?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1></div>
+ <button type="button" class="scgo ${S.ft}" data-go1="${S.ft}">${SCI}<span>${tr('امسح الباركود','Scan barcode')}</span></button>
+ <div class="card fln" id="ivL">${ivLines()}</div>
+ <div class="card fpt"><label for="ivP">${isIn?tr('من مين استلمت؟','Received from'):tr('لمين الصرف؟','Issued to')}</label><input id="ivP" data-iv="party" autocomplete="off" maxlength="80" value="${esc(d.party)}" placeholder="${isIn?tr('اسم المورد','Supplier name'):tr('مثال: قسم الإنتاج','e.g. Production')}">${ps.length?`<div class="fch">${ps.map(p=>`<button type="button" data-fp="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
+ <details ${d.ref||d.note?'open':''}><summary>${tr('إضافات (اختياري)','More (optional)')}</summary><label for="ivF">${isIn?tr('رقم فاتورة المورد','Supplier invoice no.'):tr('المستلم','Received by')}</label><input id="ivF" data-iv="ref" autocomplete="off" maxlength="60" value="${esc(d.ref)}"><label for="ivN">${tr('ملاحظات','Notes')}</label><input id="ivN" data-iv="note" autocomplete="off" maxlength="200" value="${esc(d.note)}">
+ <label for="ivQ">${tr('إضافة صنف بدون باركود','Add an item without a barcode')}</label><div class="ivf"><input id="ivQ" autocomplete="off" placeholder="${tr('اسم الصنف أو الكود','Item name or code')}"><div class="ivr" id="ivR" hidden></div></div></details></div>
+ <div class="fsv" id="ivS">${ivSum()}</div>`};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fp]');if(b){const i=document.getElementById('ivP');i.value=b.dataset.fp;i.dispatchEvent(new Event('input',{bubbles:true}))}});
 async function ivConfirm(){const ty=S.ft;if(!mayDo(ty)){denied(ty);return}
  const d=dr(ty),party=d.party.trim(),er=(m,f)=>{ivPaint();document.getElementById('fErr').textContent=m;const e=f&&document.querySelector(f);if(e)e.focus()};
  if(!party){er(ty==='in'?tr('اكتب الجهة الموردة.','Enter the supplier.'):tr('اكتب الجهة المستفيدة.','Enter the receiving party.'),'#ivP');return}
@@ -405,109 +402,104 @@ function codeFix(x){x=String(x).trim().toUpperCase().replace(/[٠-٩]/g,d=>'٠١
 let zxOK=false,zxErr=false;
 function zxLoad(){if(zxOK||zxLoad.p)return zxLoad.p;return zxLoad.p=(async()=>{try{await ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,d)=>f.endsWith('.wasm')?new URL('assets/reader/zxing_reader.wasm',document.baseURI).href:d+f},fireImmediately:true});zxOK=true;zxErr=false}catch(e){zxErr=true;zxLoad.p=null}})()}
 async function zxRead(img){const a=await ZXingWASM.readBarcodes(img,{formats:['QRCode'],tryHarder:true,tryInvert:false,maxNumberOfSymbols:1});return a.length&&a[0].text?{data:a[0].text}:null}
-if(window.ZXingWASM)setTimeout(zxLoad,300);
-/* ===== المسح ===== */
-let scanStream=null;
-/* أول شي نسأله: المسح لأي شي؟ */
+/* ===== شاشة المسح =====
+   الباركود يعرّف الصنف ورفّه لحاله. قارئين يشتغلون مع بعض، واللي يسبق ينحسب */
+let scanStream=null,zxW=null,zxId=0;const zxQ={};
+function zxStart(){if(zxW)return;try{zxW=new Worker('assets/reader/worker.js');zxW.onmessage=e=>{const m=e.data;if(m.up===0){zxW=false;zxLoad();for(const k in zxQ){zxQ[k](null);delete zxQ[k]}}else if(m.id&&zxQ[m.id]){zxQ[m.id](m.t);delete zxQ[m.id]}};zxW.onerror=()=>{zxW=false;zxLoad()}}catch(e){zxW=false;zxLoad()}}
+setTimeout(zxStart,200);
+function zxAsk(img,hard){if(zxW)return new Promise(k=>{const id=++zxId;zxQ[id]=k;zxW.postMessage({id,w:img.width,h:img.height,b:img.data.buffer,hard},[img.data.buffer]);setTimeout(()=>{if(zxQ[id]){delete zxQ[id];k(null)}},6000)});
+ return zxOK?zxRead(img).then(r=>r&&r.data,()=>null):Promise.resolve(null)}
+const SCI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2M7 9v6M10.500 9v6M14 9v6M17 9v6"/></svg>';
+const K_CAM='mtnw_cam';let scPl='';
+const KBD='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/></svg>',
+ BULB='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+ XX='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function openScan(multi,ty){
  if(!ty&&S.page==='form')ty=S.ft;
- let last='',lastT=0;
- const wrap=document.createElement('div');wrap.className='modal scanov';
- wrap.innerHTML=`<div class="phone">
-   <div class="pscr">
-     <div class="pnotch"></div>
-     <div class="psbar"><span class="num" dir="ltr">${(()=>{const d=new Date();return String(d.getHours()%12||12).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}) ()}</span><span>●●● ⌁</span></div>
-     <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${multi?tr('الجرد بالمسح','Count by scanning'):ty==='in'?tr('مسح للاستلام','Scan to receive'):ty==='out'?tr('مسح للصرف','Scan to issue'):t('scanT')}</small></span></div>
-     <div class="pview"><video id="scanV" playsinline muted></video>
-       <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
-       <div class="camx"><button type="button" id="scanAgain">${tr('شغّل الكاميرا','Start camera')}</button><label>${tr('صوّر الملصق','Take a photo')}<input type="file" id="scanPic" accept="image/*" capture="environment"></label></div>
-     </div>
-     <p id="scanMsg" role="status">${multi?(cPl()?tr('أنت في '+cPl()+'. امسح باركود الكيس أو الكرتون.','You are at '+cPl()+'. Scan the bag or carton barcode.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
-     <form class="sman" id="scanF"><input id="scanN" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="WDL-001" aria-label="${tr('رقم الملصق','Label number')}"><button type="submit">${tr('أضف','Add')}</button></form>
-     <button class="pfab" id="scanX">${t('close')}</button>
-   </div>
- </div>`;
- document.body.appendChild(wrap);
- /* مقاس الجوال ثابت 330×680 ويتناسب مع النافذة، فما يتغير شكله مع الزوم */
- const fit=()=>wrap.style.setProperty('--k',Math.min(innerHeight*.86/680,innerWidth*.92/330).toFixed(4));
- fit();addEventListener('resize',fit);
- requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('on')));
- const close=()=>{closed=true;camOff();document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',camOff);removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
- if(multi||ty)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
- wrap.querySelector('#scanX').addEventListener('click',close);
- wrap.querySelector('#scanF').addEventListener('submit',e=>{e.preventDefault();const n=wrap.querySelector('#scanN'),c=codeFix(n.value);if(!c)return;n.value='';last='';got({data:c})});
- wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
- const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
- /* فتح الكاميرا: نجرب أكثر من طريقة، لأن بعض الجوالات ترفض دقة معينة أو تكون الكاميرا مشغولة لحظة */
- const msg=wrap.querySelector('#scanMsg'),hint=msg.textContent,wait=ms=>new Promise(k=>setTimeout(k,ms)),alive=()=>wrap.isConnected&&!closed;
- let closed=false,opening=false;
- const camOff=()=>{if(scanStream){scanStream.getTracks().forEach(x=>{x.onended=null;x.stop()});scanStream=null}v.srcObject=null;const b=wrap.querySelector('.torch');if(b)b.remove()};
+ const mode=multi?'count':ty||'view',title={count:tr('جرد','Count'),in:tr('استلام','Receive'),out:tr('صرف','Issue'),view:tr('عرض صنف','Show item')}[mode];
+ const wrap=document.createElement('div');wrap.className='modal scx m-'+mode;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-label',title);
+ wrap.innerHTML=`<div class="scv"><video id="scanV" playsinline muted></video><div class="scf" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="sct"><button type="button" class="scb" id="scanX" aria-label="${t('close')}">${XX}</button><b>${title}</b><span class="scb" id="scanT"></span></div>
+  <div class="camx"><button type="button" id="scanAgain">${tr('شغّل الكاميرا','Start camera')}</button><label>${tr('صوّر الملصق','Take a photo')}<input type="file" id="scanPic" accept="image/*" capture="environment"></label></div></div>
+ <div class="scs"><div id="scanMsg" role="status"></div><div class="scl" id="scanL"></div>
+  <form class="sman" id="scanF" hidden><input id="scanN" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="WDL-001" aria-label="${tr('رقم الملصق','Label number')}"><button type="submit">${tr('أضف','Add')}</button></form>
+  <div class="sca"><button type="button" class="scd" id="scanD"></button><button type="button" class="sck" id="scanK" aria-label="${tr('اكتب الرقم','Type the number')}" aria-expanded="false">${KBD}</button></div></div>`;
+ document.body.appendChild(wrap);const $=q=>wrap.querySelector(q),v=$('#scanV'),msg=$('#scanMsg'),wait=ms=>new Promise(k=>setTimeout(k,ms));
+ let closed=false,opening=false,last='',lastT=0,seen=Date.now();const sess=new Map(),alive=()=>wrap.isConnected&&!closed;
+ try{cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
+ zxStart();
+ /* البطاقة اللي تحت: الرف والصنف والعدد */
+ const plain=x=>{msg.className='';msg.innerHTML=`<p class="sch">${esc(x)}</p>`},hint=()=>plain(tr('وجّه الكاميرا على الباركود','Point the camera at the barcode'));
+ function card(k,o){msg.className='cs '+k;msg.innerHTML=`${o.sh?`<b class="scsh" dir="ltr">${esc(o.sh)}</b>`:''}<div><b>${esc(o.a)}</b>${o.b?`<span>${esc(o.b)}</span>`:''}</div>${o.n!==undefined?`<strong dir="ltr">${esc(String(o.n))}${o.of?`<small>/ ${esc(String(o.of))}</small>`:''}</strong>`:''}${o.of?`<i class="scp"><u style="width:${Math.min(100,o.n/o.of*100)}%"></u></i>`:''}`;
+  wrap.classList.remove('hit','miss');void wrap.offsetWidth;wrap.classList.add(k==='new'?'hit':'miss');clearTimeout(card.t);card.t=setTimeout(()=>wrap.classList.remove('hit','miss'),700)}
+ function list(){const n=mode==='count'?[...sess.values()].reduce((a,x)=>a+x.n,0):ty?dr(ty).lines.length:0;
+  const rows=mode==='count'?[...sess.values()]:ty?dr(ty).lines.map(l=>({sh:BY_CODE[l.c].sh,a:iName(BY_CODE[l.c]),n:l.q||0})):[];
+  $('#scanL').innerHTML=rows.slice().reverse().map(x=>`<div><b dir="ltr">${esc(x.sh)}</b><span>${esc(x.a)}</span><strong>${num(x.n)}</strong></div>`).join('');$('#scanL').hidden=!rows.length;
+  const d=$('#scanD');d.textContent=ty?(n?tr('كمّل الفاتورة','Finish invoice'):tr('رجوع','Back')):mode==='count'?(n?tr('خلصت','Done')+' · '+n:tr('رجوع','Back')):tr('رجوع','Back');d.classList.toggle('on',!!n)}
+ const camOff=()=>{if(scanStream){scanStream.getTracks().forEach(x=>{x.onended=null;x.stop()});scanStream=null}v.srcObject=null;$('#scanT').innerHTML=''};
+ const close=()=>{if(closed)return;closed=true;camOff();document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',camOff);document.removeEventListener('keydown',ky);wrap.remove();if(mode==='count'){cntPush();render()}else if(ty)ivPaint()};
+ const ky=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',ky);
+ $('#scanX').onclick=close;$('#scanD').onclick=close;
+ $('#scanK').onclick=()=>{const f=$('#scanF');f.hidden=!f.hidden;$('#scanK').setAttribute('aria-expanded',!f.hidden);if(!f.hidden)$('#scanN').focus()};
+ $('#scanF').addEventListener('submit',e=>{e.preventDefault();const n=$('#scanN'),c=codeFix(n.value);if(!c)return;n.value='';last='';got(c)});
+ function got(txt){
+  if(closed||!txt)return;const c=txt.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();seen=now;
+  if(c===last&&now-lastT<2500){lastT=now;return}
+  const same=c===last;last=c;lastT=now;
+  const z=serOf(c),it=BY_CODE[c],num3=z?tr('رقم ','No. ')+c.split('-')[1]:'';
+  if(mode==='view'){cntBeep(1);close();onScan(c);return}
+  if(PLRE.test(c)){if(mode==='count'){scPl=c;cntBeep(1);const n=plRows().filter(x=>x.p===c).length;card('new',{sh:c,a:plWhere(c),b:n?tr('عليه ','Has ')+cntItems(n):tr('امسح اللي عليه','Scan what is on it')})}else{cntBeep(0);card('bad',{sh:c,a:tr('هذا ملصق رف','This is a shelf label'),b:tr('امسح باركود الكيس أو الكرتون','Scan the bag or carton')})}return}
+  if(z){const nm=L==='ar'?z.s.ar:z.s.en;
+   if(mode==='count'){const k=cntAdd(c),n=cntAll(z.s.c).size;if(k==='dup'&&same)return;cntBeep(k==='new');
+    if(k==='new'){const o=sess.get(z.s.c)||{sh:z.s.sh,a:nm,n:0};o.n++;sess.delete(z.s.c);sess.set(z.s.c,o)}
+    card(k==='no'?'bad':k,k==='bad'?{a:tr('هذا الرقم مو من الملصقات','Not a printed number'),b:c}:{sh:z.s.sh,a:nm,b:k==='dup'?num3+' · '+tr('محسوب من قبل','already counted'):k==='no'?tr('ما عندك صلاحية الجرد','You cannot count'):num3,n,of:z.s.n});list();return}
+   const x=ivPack(c,ty);if(x[0]!=='new'&&same)return;cntBeep(x[0]==='new');const l=dr(ty).lines.find(y=>y.c===z.s.it);
+   card(x[0],x[0]==='new'?{sh:z.s.sh,a:nm,b:num3,n:l?l.q:1}:{sh:z.s.sh,a:nm,b:x[1]});list();return}
+  if(it){
+   if(mode==='count'){const p=scPl||(PLRE.test(it.sh)?it.sh:'');cntBeep(1);close();if(p)save(K_CPL,p);p?plQty(c,true):plPick(()=>plQty(c,true));return}
+   const h=dr(ty).lines.find(y=>y.c===c);if(!h)ivAdd(c,ty);cntBeep(1);card('new',{sh:it.sh,a:iName(it),b:h?tr('مضاف، عدّل الكمية في الفاتورة','Added, set the quantity in the invoice'):tr('الكمية تكتبها في الفاتورة','Set the quantity in the invoice'),n:h?h.q:1});list();return}
+  if(same)return;cntBeep(0);card('bad',{a:tr('باركود مو معروف','Unknown barcode'),b:c.slice(0,40)})}
+ /* القارئ الأول: وسط الصورة أغلب الوقت، ثم كاملة */
+ const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ async function loopZ(st){let n=0;while(alive()&&scanStream===st){if(v.readyState>=2&&v.videoWidth){const W=v.videoWidth,H=v.videoHeight,m=Math.min(W,H),k=n++%4,sw=k===3?W:k===1?m:m*.62,sh=k===3?H:sw,z=Math.min(1,(k===3?1280:720)/Math.max(sw,sh));
+   cv.width=Math.round(sw*z);cv.height=Math.round(sh*z);cx.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
+   const r=await zxAsk(cx.getImageData(0,0,cv.width,cv.height),k===3);if(!alive()||scanStream!==st)return;if(r)got(r)}
+  if(!last&&Date.now()-seen>6000){seen=Date.now();plain(tr('قرّب أو ابعد الجوال شوي لين يوضح الباركود','Move the phone closer or further until the barcode is sharp'))}
+  await wait(12)}}
+ /* القارئ الثاني: اللي في الجوال نفسه إذا كان موجود. لو علّق ما يوقف الأول */
+ async function loopD(st){let d;try{if(!('BarcodeDetector'in window))return;d=new BarcodeDetector({formats:['qr_code']})}catch(e){return}
+  let bad=0;while(alive()&&scanStream===st&&bad<5){if(v.readyState>=2&&v.videoWidth)try{const a=await d.detect(v);if(!alive()||scanStream!==st)return;if(a.length&&a[0].rawValue)got(a[0].rawValue)}catch(e){bad++}await wait(40)}}
+ function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{};if((c.focusMode||[]).includes('continuous'))k.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  if(c.torch){const b=document.createElement('button');b.type='button';b.className='torch';b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',tr('إضاءة','Light'));b.innerHTML=BULB;b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';k.applyConstraints({advanced:[{torch:on}]}).then(()=>b.setAttribute('aria-pressed',on)).catch(()=>{})};$('#scanT').replaceChildren(b)}}catch(e){}}
  async function camOpen(){
   if(opening||!alive())return;opening=true;camOff();wrap.classList.remove('nocam');
-  const env={facingMode:{ideal:'environment'}},md=navigator.mediaDevices,tries=[{...env,width:{ideal:1920},height:{ideal:1080}},{...env,width:{ideal:1280},height:{ideal:720}},env];let st=null,err=null;
+  const md=navigator.mediaDevices,big={width:{ideal:1920},height:{ideal:1080}},env={facingMode:{ideal:'environment'}},sv=load(K_CAM,''),ask=x=>md.getUserMedia({video:x,audio:false});
+  const tries=[...(sv?[{deviceId:{exact:sv},...big}]:[]),{...env,...big},{...env,width:{ideal:1280},height:{ideal:720}},env];let st=null,err=null;
+  const cams=async()=>{try{return (await md.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)}catch(e){return []}};
   try{
    if(!md||!md.getUserMedia)throw{name:'NoApi'};
    for(let n=0;n<2&&!st;n++){
-    for(const t0 of tries){if(!alive()||document.hidden)return;try{st=await md.getUserMedia({video:t0,audio:false});break}catch(e){err=e;if(e.name==='NotAllowedError'||e.name==='NotFoundError')throw e;await wait(450)}}
-    if(!st){   /* كل كاميرا خلفية لحالها */
-     let ds=[];try{ds=(await md.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)}catch(e){}
-     ds.sort((a,b)=>/front|أمام/i.test(a.label)-/front|أمام/i.test(b.label));
-     for(const d of ds){if(!alive()||document.hidden)return;try{st=await md.getUserMedia({video:{deviceId:{exact:d.deviceId}},audio:false});break}catch(e){err=e;await wait(250)}}}
-    if(!st&&!n){msg.className='';msg.textContent=tr('الكاميرا مشغولة، أحاول مرة ثانية…','The camera is busy, trying again…');await wait(1200)}}
+    for(const x of tries){if(!alive()||document.hidden)return;try{st=await ask(x);break}catch(e){err=e;if(e.name==='NotAllowedError')throw e;if(x.deviceId)save(K_CAM,'');await wait(x.deviceId?50:350)}}
+    if(!st)for(const d of (await cams()).sort((a,b)=>/front/i.test(a.label)-/front/i.test(b.label))){if(!alive()||document.hidden)return;try{st=await ask({deviceId:{exact:d.deviceId}});break}catch(e){err=e;await wait(250)}}
+    if(!st&&!n){plain(tr('الكاميرا مشغولة، أحاول مرة ثانية…','The camera is busy, trying again…'));await wait(1000)}}
    if(!st)throw err||{name:'NotReadableError'};
+   /* بعض الجوالات تفتح العدسة العريضة، وهي ما تركّز من قريب. نختار الأساسية ونحفظها */
+   if(!sv){const cur=(st.getVideoTracks()[0].getSettings()||{}).deviceId,b=(await cams()).filter(d=>/back|rear|خلف/i.test(d.label)),m=b.find(d=>/camera2? 0\b/i.test(d.label))||b.find(d=>/^(back camera|الكاميرا الخلفية)$/i.test(d.label));
+    if(m&&cur&&m.deviceId!==cur){st.getTracks().forEach(x=>x.stop());st=null;try{st=await ask({deviceId:{exact:m.deviceId},...big});save(K_CAM,m.deviceId)}catch(e){await wait(300);st=await ask({...env,...big})}}}
    if(!alive()||document.hidden){st.getTracks().forEach(x=>x.stop());return}
    scanStream=st;const k=st.getVideoTracks()[0];k.onended=()=>{if(scanStream===st&&!document.hidden)setTimeout(camOpen,600)};
    v.srcObject=st;try{await v.play()}catch(e){}
-   zxLoad();camTune(k);if(!msg.className)msg.textContent=hint;requestAnimationFrame(tick);
-  }catch(e){const n=e&&e.name;wrap.classList.add('nocam');msg.className='cs bad';
-   msg.textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز.','No camera on this device.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة. اسمح لها من إعدادات الموقع، أو صوّر الملصق.','The camera is not allowed. Allow it in site settings, or take a photo.'):tr('الكاميرا ماسكها تطبيق ثاني. سكّره واضغط «شغّل الكاميرا»، أو صوّر الملصق.','Another app is using the camera. Close it and tap “Start camera”, or take a photo.')}
+   if(!alive())return;camTune(k);seen=Date.now();if(!msg.className)hint();loopZ(st);loopD(st);
+  }catch(e){if(!alive())return;const n=e&&e.name;wrap.classList.add('nocam');
+   card('bad',n==='NotFoundError'?{a:tr('ما فيه كاميرا في هذا الجهاز','No camera on this device')}:n==='NotAllowedError'?{a:tr('الكاميرا غير مسموحة','Camera not allowed'),b:tr('اسمح لها من إعدادات الموقع، أو صوّر الملصق','Allow it in site settings, or take a photo')}:{a:tr('الكاميرا ماسكها تطبيق ثاني','Another app is using the camera'),b:tr('سكّره واضغط «شغّل الكاميرا»، أو صوّر الملصق','Close it and tap “Start camera”, or take a photo')})}
   finally{opening=false}}
- /* نترك الكاميرا إذا طلعت من التطبيق، ونرجّعها إذا رجعت */
  const vis=()=>{if(document.hidden)camOff();else setTimeout(()=>{if(alive()&&!scanStream)camOpen()},300)};
  document.addEventListener('visibilitychange',vis);addEventListener('pagehide',camOff);
- wrap.querySelector('#scanAgain').addEventListener('click',()=>{msg.className='';msg.textContent=hint;camOpen()});
- wrap.querySelector('#scanPic').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let r=null;msg.className='';msg.textContent=tr('أقرأ الصورة…','Reading the photo…');
-  try{await zxLoad();const b=await createImageBitmap(f);for(const m of[1600,1000,2400]){const k=Math.min(1,m/Math.max(b.width,b.height));cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cx.drawImage(b,0,0,cv.width,cv.height);r=await zxRead(cx.getImageData(0,0,cv.width,cv.height));if(r)break}}catch(x){}
-  if(!alive())return;if(r){last='';got(r)}else{cntBeep(0);msg.className='cs bad';msg.textContent=tr('ما لقيت باركود في الصورة. صوّره من قريب وواضح.','No barcode in the photo. Take a closer, sharper one.')}});
- camOpen();
- /* تركيز مستمر وتقريب بسيط عشان الملصق الصغير، وزر إضاءة إذا الجوال يدعمها */
- function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{},a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if(c.zoom&&c.zoom.max>=1.6)a.zoom=Math.max(c.zoom.min,1.6);if(Object.keys(a).length)k.applyConstraints({advanced:[a]}).catch(()=>{if(a.focusMode)k.applyConstraints({advanced:[{focusMode:a.focusMode}]}).catch(()=>{})});
-  if(c.torch){const b=document.createElement('button');b.type='button';b.className='torch';b.setAttribute('aria-pressed','false');b.textContent=tr('إضاءة','Light');b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';k.applyConstraints({advanced:[{torch:on}]}).then(()=>b.setAttribute('aria-pressed',on)).catch(()=>{})};wrap.querySelector('.pview').append(b)}}catch(e){}}
- function got(r){
-   if(r&&r.data&&multi){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
-    if(c!==last||now-lastT>2500){const m=wrap.querySelector('#scanMsg'),say=(k,x)=>{m.className='cs '+k;m.textContent=x};
-     if(PLRE.test(c)){plSet(c);cntBeep(1);say('new',tr('المكان الحين: ','Place now: ')+c)}
-     else if(serOf(c)){const k=cntAdd(c),z=serOf(c),n=cntAll(z.s.c).size;if(k!=='dup'||c!==last)cntBeep(k==='new');
-      say(k,k==='new'?`✓ ${c} · \u2066${n} / ${z.s.n}\u2069`:k==='dup'?`${c} ${tr('محسوب من قبل','already counted')} · \u2066${n} / ${z.s.n}\u2069`:k==='no'?tr('ما عندك صلاحية الجرد.','You cannot count.'):tr('هذا الرقم مو من الملصقات: ','Not a printed number: ')+c)}
-     else if(BY_CODE[c]){if(cPl()){cntBeep(1);close();plQty(c,true);return}cntBeep(0);say('bad',tr('امسح ملصق الرف أول، أو سكّر واختر المكان.','Scan the shelf label first, or close and pick the place.'))}
-     else{cntBeep(0);say('bad',t('unknownBC')+c)}
-     last=c}
-    if(c===last)lastT=now}
-   else if(r&&r.data){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
-    if(S.page==='form'&&serOf(c)){   /* الأكياس تنمسح ورا بعض والكاميرا مفتوحة */
-     if(c!==last||now-lastT>2500){const x=ivPack(c,S.ft),m=wrap.querySelector('#scanMsg');if(x[0]==='new'||c!==last){cntBeep(x[0]==='new');m.className='cs '+x[0];m.textContent=x[1];ivPaint()}last=c}
-     lastT=now}
-    else if(S.page==='form'&&(PLRE.test(c)||!BY_CODE[c])){if(c!==last||now-lastT>2500){cntBeep(0);const m=wrap.querySelector('#scanMsg');m.className='cs bad';m.textContent=PLRE.test(c)?tr('هذا ملصق مكان، امسح ملصق الصنف أو الكيس.','This is a place label, scan the item or pack.'):t('unknownBC')+c;last=c}lastT=now}
-    else{close();onScan(r.data);return}}
- }
- let nf=0,det=null;try{if('BarcodeDetector'in window)det=new BarcodeDetector({formats:['qr_code']})}catch(e){}
- async function tick(){
-  if(!scanStream||!wrap.isConnected)return;
-  if(v.readyState===v.HAVE_ENOUGH_DATA&&(det||zxOK||zxErr)){
-   let r=null;
-   if(det)try{const d=await det.detect(v);if(d.length&&d[0].rawValue)r={data:d[0].rawValue}}catch(e){det=null}
-   if(!r&&(zxOK||zxErr)){
-   /* أغلب اللقطات من وسط الكاميرا، وكل رابع لقطة كاملة */
-   const W=v.videoWidth,H=v.videoHeight,full=++nf%4===0,sd=Math.min(W,H),k=Math.min(1,(full?1600:1080)/(full?Math.max(W,H):sd)),sw=full?W:sd,sh=full?H:sd;
-   cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
-   cx.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
-   const img=cx.getImageData(0,0,cv.width,cv.height);
-   try{r=zxOK?await zxRead(img):typeof jsQR!=='undefined'?jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'}):null}catch(e){}}
-   if(!scanStream||!wrap.isConnected)return;
-   if(r)got(r);if(!scanStream||!wrap.isConnected)return;
-  }
-  requestAnimationFrame(tick);
- }
+ $('#scanAgain').addEventListener('click',()=>{hint();camOpen()});
+ $('#scanPic').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let r=null;plain(tr('أقرأ الصورة…','Reading the photo…'));
+  try{const b=await createImageBitmap(f);for(const m of[1600,1000,2400]){const k=Math.min(1,m/Math.max(b.width,b.height));cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cx.drawImage(b,0,0,cv.width,cv.height);r=await zxAsk(cx.getImageData(0,0,cv.width,cv.height),true);if(r)break}}catch(x){}
+  if(!alive())return;if(r){last='';got(r)}else{cntBeep(0);card('bad',{a:tr('ما لقيت باركود في الصورة','No barcode in the photo'),b:tr('صوّره من قريب وواضح','Take a closer, sharper one')})}});
+ hint();list();camOpen();
 }
 function onScan(txt){
  let code=txt.indexOf('MTN-')===0?txt.slice(4):txt;
@@ -571,4 +563,3 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 /* يحدّث نفسه إذا نزلت نسخة جديدة، بدون ما يقاطعك وأنت تمسح أو تكتب فاتورة */
 async function verCheck(){try{const n=+(/v(\d+)/.exec(await(await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text())||[])[1];if(!(n>VER)||S.page==='form'||document.querySelector('.modal,.insd')||sessionStorage.getItem('mtnw_up')==n)return;sessionStorage.setItem('mtnw_up',n);location.replace('./?v='+n)}catch(e){}}
 setTimeout(verCheck,1500);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
-document.querySelectorAll('.ver').forEach(e=>e.textContent=tr('نسخة ','Version ')+VER);
