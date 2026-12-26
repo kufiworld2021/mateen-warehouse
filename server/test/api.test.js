@@ -58,7 +58,7 @@ r=vi('out',1,['PMF-020']);const o2=r.id;ok(r.ok);ok(['pack_out','used'].includes
 post({a:'cancel',token:N.token,id:o2,why:'x'});r=post({a:'cancel',token:N.token,id:o1,why:'x'});ok(r.ok&&!r.counts.some(x=>x.o)&&H()===6);
 r=post({a:'count',token:N.token,codes:['PMF-030']});ok(r.ok&&H()===7,H());
 r=vi('out',1,['PMF-030']);ok(r.ok&&H()===6);r=post({a:'count',token:N.token,codes:['PMF-031']});ok(H()===7&&r.counts.length===8,H()+' '+r.counts.length);
-r=vi('in',1,['PMF-040']);r=post({a:'cancel',token:N.token,id:r.id,why:'x'});ok(r.ok&&!r.counts.some(x=>x.c==='PMF-040')&&r.counts.length===8&&H()===7);ok(vi('in',1,['PMF-040']).ok)}
+r=vi('in',1,['PMF-040']);r=post({a:'cancel',token:N.token,id:r.id,why:'x'});ok(r.ok&&!r.counts.some(x=>x.c==='PMF-040')&&r.counts.length===8&&H()===7);ok(vi('in',1,['PMF-040']).ok);T['سلاسل الباركود'].d.push(['PCP','زاوية','Protector','B1',3,'HNG-004','كرتون']);r=post({a:'count',token:N.token,codes:['PCP-001','PCP-003','PCP-004']});ok(r.added===2&&r.bad.length===1&&I('HNG-004').u==='كرتون'&&I('HNG-004').q===2&&I('HNG-004').sh==='B1')}
 ok(post({a:'pin',token:A.token,old:'111112',pin:'552901'}).err==='wrong_pin'&&post({a:'pin',token:A.token,old:'730264',pin:'481920'}).err==='pin');
 {const A2=post({a:'login',pin:'730264'}),q=post({a:'pin',token:A.token,old:'730264',pin:'552901'});ok(q.ok&&post({a:'sync',token:q.token}).ok&&post({a:'sync',token:A2.token}).err==='login'&&post({a:'login',pin:'552901'}).user==='ammar'&&post({a:'login',pin:'730264'}).err==='wrong_pin');P['fails']&&delete P['fails'];A.token=q.token}
 ok(post({a:'logout',token:A.token}).ok&&post({a:'sync',token:A.token}).err==='login');

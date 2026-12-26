@@ -110,8 +110,8 @@ function balance_(code, items, moves) {
 }
 
 /* ===== الجرد بالمسح: كل كيس له باركود تسلسلي، وينحسب مرة وحدة. ما يغيّر الأرصدة ===== */
-function series_() {   // بداية الكود، الاسم بالعربي، الاسم بالإنجليزي، الرف، آخر رقم، كود الصنف في المخزون
-  return rows_(TAB.ser, 6).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0, it: String(x[5] || '') }; });
+function series_() {   // بداية الكود، الاسم بالعربي، الاسم بالإنجليزي، الرف، آخر رقم، كود الصنف في المخزون، الوحدة
+  return rows_(TAB.ser, 7).filter(function (x) { return x[0]; }).map(function (x) { return { c: String(x[0]), ar: String(x[1]), en: String(x[2]), sh: String(x[3]) || '—', n: Number(x[4]) || 0, it: String(x[5] || ''), u: String(x[6] || '') || 'كيس' }; });
 }
 function counts_() {
   return rows_(TAB.cnt, 8).filter(function (x) { return x[0]; }).map(function (x) {
@@ -139,7 +139,7 @@ function count_(u, r) {
     /* عدد الأكياس الممسوحة اللي ما انصرفت يصير هو كمية الصنف على رفّه */
     var known = {}; items_().forEach(function (i) { known[i.c] = 1; });
     var put = ser.filter(function (s) { return known[s.it] && PLACE.test(s.sh) && rows.some(function (x) { return x[0].indexOf(s.c + '-') === 0; }); }).map(function (s) {
-      return { p: s.sh, c: s.it, u: 'كيس', n: 0, q: Object.keys(have).filter(function (c) { return c.indexOf(s.c + '-') === 0 && !gone[c]; }).length };
+      return { p: s.sh, c: s.it, u: s.u, n: 0, q: Object.keys(have).filter(function (c) { return c.indexOf(s.c + '-') === 0 && !gone[c]; }).length };
     });
     if (put.length) setPlaces_(u, put);
   }
