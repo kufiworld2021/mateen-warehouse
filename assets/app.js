@@ -155,7 +155,7 @@ const BACK=`<button type="button" class="back" data-home aria-label="رجوع"><
 V.home=()=>{const n=load(K_CQ,[]).length+load(K_PQ,[]).length,T=todayISO(),L3=docsOf(MOVES.filter(m=>m.date===T)).reverse().slice(0,4),c=[mayDo('in')&&['in',tr('استلام','Receive'),tr('بضاعة داخلة','Goods in')],mayDo('out')&&['out',tr('صرف','Issue'),tr('بضاعة طالعة','Goods out')],mayDo('in')&&['count',tr('جرد','Count'),tr('عدّ الموجود','Count stock')],['view',tr('عرض صنف','Show item'),tr('رصيده ومكانه','Balance and place')]].filter(Boolean);
  return `${n?`<div class="cntw" role="status"><b>${n} ${tr('محفوظ بالجوال ولسه ما راح للشيت.','saved on this phone and not sent yet.')}</b><button type="button" class="btn sec" data-cpush>${tr('أرسل الحين','Send now')}</button></div>`:''}
  <div class="sgo">${c.map(x=>`<button type="button" class="sg-${x[0]}" data-go1="${x[0]}">${sic(x[0])}<b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>
- ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}`};
+ ${L3.length?`<section class="card slast"><h2>${tr('فواتير اليوم','Today')}</h2>${L3.map(d=>`<button type="button" data-doc1="${esc(d.id)}"><span><b>${esc(d.party)}</b><em><bdi dir="ltr">${esc(docNo(d.id))}</bdi> · ${fmtT(d.tm)}</em></span><i class="${d.x?'x':d.t}">${d.x?tr('ملغاة','Cancelled'):d.t==='in'?tr('استلام','In'):tr('صرف','Out')}</i></button>`).join('')}</section>`:''}${window.insBtn?insBtn():''}<p class="ver">${tr('نسخة ','Version ')+VER}</p>`};
 V.stock=()=>`<div class="ph shd">${BACK}<h1 class="pt">${tr('الجرد','Count')}</h1></div>${stCount()}`;
 V.doc=()=>{const d=docsOf(MOVES.filter(m=>m.id===S.doc))[0];if(!d)return V.home();
  return `<div class="ph shd">${BACK}<h1 class="pt">${d.t==='in'?tr('فاتورة استلام','Receive invoice'):tr('فاتورة صرف','Issue invoice')}</h1></div>
@@ -399,6 +399,8 @@ function topMid(){const m=document.querySelector('.mid');if(m)m.scrollTop=0;wind
 function go(p,o){if(p==='form'){const f=(o&&o.ft)||S.ft;if(!mayDo(f))o={...(o||{}),ft:USERS[ME].can}}S.page=p;if(o){if(o.ft)S.ft=o.ft;if(o.pre&&BY_CODE[o.pre]&&p==='form'&&!dr(S.ft).lines.some(l=>l.c===o.pre))ivAdd(o.pre);if(o.doc!==undefined)S.doc=o.doc;if(o.item!==undefined)S.item=o.item;if(o.tab){S.tab=o.tab;if(o.tab==='shelves')S.sv=o.sv||'home';if(o.tab==='labels')S.lv='home';if(o.tab==='price')S.pv='home'}if(o.lf)S.lf=o.lf}window.scrollTo(0,0);render()}
 
 /* ===== قارئ الباركود: zxing يقرأ الملصق الحقيقي ولو مايل أو الصورة مو صافية ===== */
+/* الرقم المكتوب باليد: wdl1 أو ٠٠١ تصير WDL-001 */
+function codeFix(x){x=String(x).trim().toUpperCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^MTN[- ]?/,'').replace(/\s+/g,'');const m=/^([A-Z]{3,5})-?(\d{1,4})$/.exec(x);return m?m[1]+'-'+m[2].padStart(3,'0'):x}
 let zxOK=false,zxErr=false;
 function zxLoad(){if(zxOK||zxLoad.p)return zxLoad.p;return zxLoad.p=(async()=>{try{await ZXingWASM.prepareZXingModule({overrides:{locateFile:(f,d)=>f.endsWith('.wasm')?new URL('assets/reader/zxing_reader.wasm',document.baseURI).href:d+f},fireImmediately:true});zxOK=true;zxErr=false}catch(e){zxErr=true;zxLoad.p=null}})()}
 async function zxRead(img){const a=await ZXingWASM.readBarcodes(img,{formats:['QRCode'],tryHarder:true,tryInvert:false,maxNumberOfSymbols:1});return a.length&&a[0].text?{data:a[0].text}:null}
@@ -419,6 +421,7 @@ function openScan(multi,ty){
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
      </div>
      <p id="scanMsg" role="status">${multi?(cPl()?tr('أنت في '+cPl()+'. امسح باركود الكيس أو الكرتون.','You are at '+cPl()+'. Scan the bag or carton barcode.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
+     <form class="sman" id="scanF"><input id="scanN" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="WDL-001" aria-label="${tr('رقم الملصق','Label number')}"><button type="submit">${tr('أضف','Add')}</button></form>
      <button class="pfab" id="scanX">${t('close')}</button>
    </div>
  </div>`;
@@ -430,23 +433,14 @@ function openScan(multi,ty){
  const close=()=>{if(scanStream){scanStream.getTracks().forEach(tr=>tr.stop());scanStream=null}removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
  if(multi||ty)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
  wrap.querySelector('#scanX').addEventListener('click',close);
+ wrap.querySelector('#scanF').addEventListener('submit',e=>{e.preventDefault();const n=wrap.querySelector('#scanN'),c=codeFix(n.value);if(!c)return;n.value='';last='';got({data:c})});
  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
  const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
  navigator.mediaDevices.getUserMedia({video:multi||ty?{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}}).then(st=>{if(!wrap.isConnected){st.getTracks().forEach(x=>x.stop());return}scanStream=st;v.srcObject=st;v.play();zxLoad();camTune(st.getVideoTracks()[0]);requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
  /* تركيز مستمر وتقريب بسيط عشان الملصق الصغير، وزر إضاءة إذا الجوال يدعمها */
- function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{},a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if(c.zoom&&c.zoom.max>=1.6)a.zoom=Math.max(c.zoom.min,1.6);if(Object.keys(a).length)k.applyConstraints({advanced:[a]}).catch(()=>{});
+ function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{},a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if(c.zoom&&c.zoom.max>=1.6)a.zoom=Math.max(c.zoom.min,1.6);if(Object.keys(a).length)k.applyConstraints({advanced:[a]}).catch(()=>{if(a.focusMode)k.applyConstraints({advanced:[{focusMode:a.focusMode}]}).catch(()=>{})});
   if(c.torch){const b=document.createElement('button');b.type='button';b.className='torch';b.setAttribute('aria-pressed','false');b.textContent=tr('إضاءة','Light');b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';k.applyConstraints({advanced:[{torch:on}]}).then(()=>b.setAttribute('aria-pressed',on)).catch(()=>{})};wrap.querySelector('.pview').append(b)}}catch(e){}}
- let nf=0;
- async function tick(){
-  if(!scanStream||!wrap.isConnected)return;
-  if(v.readyState===v.HAVE_ENOUGH_DATA&&(zxOK||zxErr)){
-   /* أغلب اللقطات من وسط الكاميرا، وكل رابع لقطة كاملة */
-   const W=v.videoWidth,H=v.videoHeight,full=++nf%4===0,sd=Math.min(W,H),k=Math.min(1,(full?1600:1080)/(full?Math.max(W,H):sd)),sw=full?W:sd,sh=full?H:sd;
-   cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
-   cx.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
-   const img=cx.getImageData(0,0,cv.width,cv.height);let r=null;
-   try{r=zxOK?await zxRead(img):typeof jsQR!=='undefined'?jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'}):null}catch(e){}
-   if(!scanStream||!wrap.isConnected)return;
+ function got(r){
    if(r&&r.data&&multi){const c=r.data.trim().toUpperCase().replace(/^MTN-/,''),now=Date.now();
     if(c!==last||now-lastT>2500){const m=wrap.querySelector('#scanMsg'),say=(k,x)=>{m.className='cs '+k;m.textContent=x};
      if(PLRE.test(c)){plSet(c);cntBeep(1);say('new',tr('المكان الحين: ','Place now: ')+c)}
@@ -462,6 +456,22 @@ function openScan(multi,ty){
      lastT=now}
     else if(S.page==='form'&&(PLRE.test(c)||!BY_CODE[c])){if(c!==last||now-lastT>2500){cntBeep(0);const m=wrap.querySelector('#scanMsg');m.className='cs bad';m.textContent=PLRE.test(c)?tr('هذا ملصق مكان، امسح ملصق الصنف أو الكيس.','This is a place label, scan the item or pack.'):t('unknownBC')+c;last=c}lastT=now}
     else{close();onScan(r.data);return}}
+ }
+ let nf=0,det=null;try{if('BarcodeDetector'in window)det=new BarcodeDetector({formats:['qr_code']})}catch(e){}
+ async function tick(){
+  if(!scanStream||!wrap.isConnected)return;
+  if(v.readyState===v.HAVE_ENOUGH_DATA&&(det||zxOK||zxErr)){
+   let r=null;
+   if(det)try{const d=await det.detect(v);if(d.length&&d[0].rawValue)r={data:d[0].rawValue}}catch(e){det=null}
+   if(!r&&(zxOK||zxErr)){
+   /* أغلب اللقطات من وسط الكاميرا، وكل رابع لقطة كاملة */
+   const W=v.videoWidth,H=v.videoHeight,full=++nf%4===0,sd=Math.min(W,H),k=Math.min(1,(full?1600:1080)/(full?Math.max(W,H):sd)),sw=full?W:sd,sh=full?H:sd;
+   cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
+   cx.drawImage(v,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
+   const img=cx.getImageData(0,0,cv.width,cv.height);
+   try{r=zxOK?await zxRead(img):typeof jsQR!=='undefined'?jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'}):null}catch(e){}}
+   if(!scanStream||!wrap.isConnected)return;
+   if(r)got(r);if(!scanStream||!wrap.isConnected)return;
   }
   requestAnimationFrame(tick);
  }
@@ -525,3 +535,8 @@ const ob=document.getElementById('outBtn');if(ob)ob.addEventListener('click',()=
 render();
 {const u=load(K_OK,0),c=load(K_DATA,null);if(USERS[u]&&TOKEN&&c){ME=u;applyData(c,true);start();sync()}}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* يحدّث نفسه إذا نزلت نسخة جديدة، بدون ما يقاطعك وأنت تمسح أو تكتب فاتورة */
+const VER=23;
+async function verCheck(){try{const n=+(/v(\d+)/.exec(await(await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text())||[])[1];if(!(n>VER)||S.page==='form'||document.querySelector('.modal,.insd')||sessionStorage.getItem('mtnw_up')==n)return;sessionStorage.setItem('mtnw_up',n);location.replace('./?v='+n)}catch(e){}}
+setTimeout(verCheck,1500);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
+document.querySelectorAll('.ver').forEach(e=>e.textContent=tr('نسخة ','Version ')+VER);
