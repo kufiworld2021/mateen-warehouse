@@ -1,4 +1,4 @@
-const VER=24;
+const VER=25;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -420,6 +420,7 @@ function openScan(multi,ty){
      <div class="phead"><span class="plg"><img src="assets/logo-white.png" alt=""></span><span><b>${t('appName')}</b><small>${multi?tr('الجرد بالمسح','Count by scanning'):ty==='in'?tr('مسح للاستلام','Scan to receive'):ty==='out'?tr('مسح للصرف','Scan to issue'):t('scanT')}</small></span></div>
      <div class="pview"><video id="scanV" playsinline muted></video>
        <div class="pframe"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span><div class="plaser"></div></div>
+       <div class="camx"><button type="button" id="scanAgain">${tr('شغّل الكاميرا','Start camera')}</button><label>${tr('صوّر الملصق','Take a photo')}<input type="file" id="scanPic" accept="image/*" capture="environment"></label></div>
      </div>
      <p id="scanMsg" role="status">${multi?(cPl()?tr('أنت في '+cPl()+'. امسح باركود الكيس أو الكرتون.','You are at '+cPl()+'. Scan the bag or carton barcode.'):tr('امسح ملصق الرف أو الطبلية أول.','Scan the shelf or pallet label first.')):t('scanHint')}</p>
      <form class="sman" id="scanF"><input id="scanN" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="WDL-001" aria-label="${tr('رقم الملصق','Label number')}"><button type="submit">${tr('أضف','Add')}</button></form>
@@ -431,13 +432,44 @@ function openScan(multi,ty){
  const fit=()=>wrap.style.setProperty('--k',Math.min(innerHeight*.86/680,innerWidth*.92/330).toFixed(4));
  fit();addEventListener('resize',fit);
  requestAnimationFrame(()=>requestAnimationFrame(()=>wrap.classList.add('on')));
- const close=()=>{if(scanStream){scanStream.getTracks().forEach(tr=>tr.stop());scanStream=null}removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
+ const close=()=>{closed=true;camOff();document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',camOff);removeEventListener('resize',fit);wrap.classList.remove('on');setTimeout(()=>wrap.remove(),450);if(multi){cntPush();render()}};
  if(multi||ty)try{cntBeep.w=1;cntAC=cntAC||new (window.AudioContext||window.webkitAudioContext)();cntAC.resume()}catch(e){}
  wrap.querySelector('#scanX').addEventListener('click',close);
  wrap.querySelector('#scanF').addEventListener('submit',e=>{e.preventDefault();const n=wrap.querySelector('#scanN'),c=codeFix(n.value);if(!c)return;n.value='';last='';got({data:c})});
  wrap.addEventListener('click',e=>{if(e.target===wrap)close()});
  const v=wrap.querySelector('#scanV'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
- navigator.mediaDevices.getUserMedia({video:multi||ty?{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}}).then(st=>{if(!wrap.isConnected){st.getTracks().forEach(x=>x.stop());return}scanStream=st;v.srcObject=st;v.play();zxLoad();camTune(st.getVideoTracks()[0]);requestAnimationFrame(tick)}).catch(err=>{const n=err&&err.name;wrap.querySelector('#scanMsg').textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز. افتح الصفحة من الجوال، أو اختر الصنف يدوياً.','No camera on this device. Open the page on a phone, or pick the item manually.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة هنا. اسمح لها من المتصفح، أو اختر الصنف يدوياً.','Camera is not allowed here. Allow it in the browser, or pick the item manually.'):t('camFail')+(err&&err.message||'')+t('camManual')});
+ /* فتح الكاميرا: نجرب أكثر من طريقة، لأن بعض الجوالات ترفض دقة معينة أو تكون الكاميرا مشغولة لحظة */
+ const msg=wrap.querySelector('#scanMsg'),hint=msg.textContent,wait=ms=>new Promise(k=>setTimeout(k,ms)),alive=()=>wrap.isConnected&&!closed;
+ let closed=false,opening=false;
+ const camOff=()=>{if(scanStream){scanStream.getTracks().forEach(x=>{x.onended=null;x.stop()});scanStream=null}v.srcObject=null;const b=wrap.querySelector('.torch');if(b)b.remove()};
+ async function camOpen(){
+  if(opening||!alive())return;opening=true;camOff();wrap.classList.remove('nocam');
+  const env={facingMode:{ideal:'environment'}},md=navigator.mediaDevices,tries=[{...env,width:{ideal:1920},height:{ideal:1080}},{...env,width:{ideal:1280},height:{ideal:720}},env];let st=null,err=null;
+  try{
+   if(!md||!md.getUserMedia)throw{name:'NoApi'};
+   for(let n=0;n<2&&!st;n++){
+    for(const t0 of tries){if(!alive()||document.hidden)return;try{st=await md.getUserMedia({video:t0,audio:false});break}catch(e){err=e;if(e.name==='NotAllowedError'||e.name==='NotFoundError')throw e;await wait(450)}}
+    if(!st){   /* كل كاميرا خلفية لحالها */
+     let ds=[];try{ds=(await md.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)}catch(e){}
+     ds.sort((a,b)=>/front|أمام/i.test(a.label)-/front|أمام/i.test(b.label));
+     for(const d of ds){if(!alive()||document.hidden)return;try{st=await md.getUserMedia({video:{deviceId:{exact:d.deviceId}},audio:false});break}catch(e){err=e;await wait(250)}}}
+    if(!st&&!n){msg.className='';msg.textContent=tr('الكاميرا مشغولة، أحاول مرة ثانية…','The camera is busy, trying again…');await wait(1200)}}
+   if(!st)throw err||{name:'NotReadableError'};
+   if(!alive()||document.hidden){st.getTracks().forEach(x=>x.stop());return}
+   scanStream=st;const k=st.getVideoTracks()[0];k.onended=()=>{if(scanStream===st&&!document.hidden)setTimeout(camOpen,600)};
+   v.srcObject=st;try{await v.play()}catch(e){}
+   zxLoad();camTune(k);if(!msg.className)msg.textContent=hint;requestAnimationFrame(tick);
+  }catch(e){const n=e&&e.name;wrap.classList.add('nocam');msg.className='cs bad';
+   msg.textContent=n==='NotFoundError'?tr('ما فيه كاميرا في هذا الجهاز.','No camera on this device.'):n==='NotAllowedError'?tr('الكاميرا غير مسموحة. اسمح لها من إعدادات الموقع، أو صوّر الملصق.','The camera is not allowed. Allow it in site settings, or take a photo.'):tr('الكاميرا ماسكها تطبيق ثاني. سكّره واضغط «شغّل الكاميرا»، أو صوّر الملصق.','Another app is using the camera. Close it and tap “Start camera”, or take a photo.')}
+  finally{opening=false}}
+ /* نترك الكاميرا إذا طلعت من التطبيق، ونرجّعها إذا رجعت */
+ const vis=()=>{if(document.hidden)camOff();else setTimeout(()=>{if(alive()&&!scanStream)camOpen()},300)};
+ document.addEventListener('visibilitychange',vis);addEventListener('pagehide',camOff);
+ wrap.querySelector('#scanAgain').addEventListener('click',()=>{msg.className='';msg.textContent=hint;camOpen()});
+ wrap.querySelector('#scanPic').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let r=null;msg.className='';msg.textContent=tr('أقرأ الصورة…','Reading the photo…');
+  try{await zxLoad();const b=await createImageBitmap(f);for(const m of[1600,1000,2400]){const k=Math.min(1,m/Math.max(b.width,b.height));cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cx.drawImage(b,0,0,cv.width,cv.height);r=await zxRead(cx.getImageData(0,0,cv.width,cv.height));if(r)break}}catch(x){}
+  if(!alive())return;if(r){last='';got(r)}else{cntBeep(0);msg.className='cs bad';msg.textContent=tr('ما لقيت باركود في الصورة. صوّره من قريب وواضح.','No barcode in the photo. Take a closer, sharper one.')}});
+ camOpen();
  /* تركيز مستمر وتقريب بسيط عشان الملصق الصغير، وزر إضاءة إذا الجوال يدعمها */
  function camTune(k){try{const c=k.getCapabilities?k.getCapabilities():{},a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if(c.zoom&&c.zoom.max>=1.6)a.zoom=Math.max(c.zoom.min,1.6);if(Object.keys(a).length)k.applyConstraints({advanced:[a]}).catch(()=>{if(a.focusMode)k.applyConstraints({advanced:[{focusMode:a.focusMode}]}).catch(()=>{})});
   if(c.torch){const b=document.createElement('button');b.type='button';b.className='torch';b.setAttribute('aria-pressed','false');b.textContent=tr('إضاءة','Light');b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';k.applyConstraints({advanced:[{torch:on}]}).then(()=>b.setAttribute('aria-pressed',on)).catch(()=>{})};wrap.querySelector('.pview').append(b)}}catch(e){}}
