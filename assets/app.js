@@ -1,4 +1,4 @@
-const VER=28;
+const VER=29;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -169,7 +169,7 @@ V.item=()=>{const it=BY_CODE[S.item];if(!it)return V.home();const l=plOf(it.c);
  ${l.length?l.map(x=>`<div class="sl"><span><b>${tr('المكان','Place')} <bdi class="rkb" dir="ltr">${esc(x.p)}</bdi></b><em>${tr('آخر جرد','Last count')}</em></span><strong>${num(x.q)}</strong></div>`).join(''):`<div class="sl"><span><b>${tr('المكان','Place')}</b></span><strong>${esc(it.sh)}</strong></div>`}</div>
  <button type="button" class="btn block sbig" data-go1="view">${tr('امسح صنف ثاني','Scan another item')}</button>`};
 /* يبدأ المسح من أول ضغطة */
-function scanGo(k){if(k==='in'||k==='out'){go('form',{ft:k});openScan(false,k)}else if(k==='count'){scPl='';go('stock',{tab:'count'});openScan(true)}else{if(S.page==='form')go('home');openScan()}}
+function scanGo(k){openScan.home=S.page==='home';if(k==='in'||k==='out'){go('form',{ft:k});openScan(false,k)}else if(k==='count'){scPl='';go('stock',{tab:'count'});openScan(true)}else{if(S.page==='form')go('home');openScan()}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go1]'),d=e.target.closest('[data-doc1]');
  if(a)scanGo(a.dataset.go1);else if(d)go('doc',{doc:d.dataset.doc1});else if(e.target.closest('[data-home]')){go('home');sync()}else if(e.target.closest('#btnScan'))openScan();
  else{const f=e.target.closest('[data-form]');if(f){if(!mayDo(f.dataset.form))denied(f.dataset.form);else go('form',{ft:f.dataset.form})}}
@@ -419,14 +419,13 @@ function zxAsk(img,hard){if(zxW)return new Promise(k=>{const id=++zxId;zxQ[id]=k
 const SCI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2M7 9v6M10.500 9v6M14 9v6M17 9v6"/></svg>';
 const K_CAM='mtnw_cam';let scPl='';
 const KBD='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/></svg>',
- BULB='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
- XX='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+ BULB='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
 function openScan(multi,ty){
  if(!ty&&S.page==='form')ty=S.ft;
  const mode=multi?'count':ty||'view',title={count:tr('جرد','Count'),in:tr('استلام','Receive'),out:tr('صرف','Issue'),view:tr('عرض صنف','Show item')}[mode];
  const wrap=document.createElement('div');wrap.className='modal scx m-'+mode;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-label',title);
  wrap.innerHTML=`<div class="scv"><video id="scanV" playsinline muted></video><div class="scf" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div class="sct"><button type="button" class="scb" id="scanX" aria-label="${t('close')}">${XX}</button><b>${title}</b><span class="scb" id="scanT"></span></div>
+  <div class="sct"><button type="button" class="scbk" id="scanX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>${tr('رجوع','Back')}</span></button><b>${title}</b><span class="scb" id="scanT"></span></div>
   <div class="camx"><button type="button" id="scanAgain">${tr('شغّل الكاميرا','Start camera')}</button><label>${tr('صوّر الملصق','Take a photo')}<input type="file" id="scanPic" accept="image/*" capture="environment"></label></div></div>
  <div class="scs"><div id="scanMsg" role="status"></div><div class="scl" id="scanL"></div>
   <form class="sman" id="scanF" hidden><input id="scanN" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="WDL-001" aria-label="${tr('رقم الملصق','Label number')}"><button type="submit">${tr('أضف','Add')}</button></form>
@@ -444,7 +443,7 @@ function openScan(multi,ty){
   $('#scanL').innerHTML=rows.slice().reverse().map(x=>`<div><b dir="ltr">${esc(x.sh)}</b><span>${esc(x.a)}</span><strong>${num(x.n)}</strong></div>`).join('');$('#scanL').hidden=!rows.length;
   const d=$('#scanD');d.textContent=ty?(n?tr('كمّل الفاتورة','Finish invoice'):tr('رجوع','Back')):mode==='count'?(n?tr('خلصت','Done')+' · '+n:tr('رجوع','Back')):tr('رجوع','Back');d.classList.toggle('on',!!n)}
  const camOff=()=>{if(scanStream){scanStream.getTracks().forEach(x=>{x.onended=null;x.stop()});scanStream=null}v.srcObject=null;$('#scanT').innerHTML=''};
- const close=()=>{if(closed)return;closed=true;camOff();document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',camOff);document.removeEventListener('keydown',ky);wrap.remove();if(mode==='count'){cntPush();render()}else if(ty)ivPaint()};
+ const close=()=>{if(closed)return;closed=true;camOff();document.removeEventListener('visibilitychange',vis);removeEventListener('pagehide',camOff);document.removeEventListener('keydown',ky);wrap.remove();if(mode==='count')cntPush();if(openScan.home&&(mode==='count'?!sess.size:ty&&!dr(ty).lines.length)){openScan.home=false;go('home');return}openScan.home=false;if(mode==='count')render();else if(ty)ivPaint()};
  const ky=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',ky);
  $('#scanX').onclick=close;$('#scanD').onclick=close;
  $('#scanK').onclick=()=>{const f=$('#scanF');f.hidden=!f.hidden;$('#scanK').setAttribute('aria-expanded',!f.hidden);if(!f.hidden)$('#scanN').focus()};
@@ -463,7 +462,7 @@ function openScan(multi,ty){
    const x=ivPack(c,ty);if(x[0]!=='new'&&same)return;cntBeep(x[0]==='new');const l=dr(ty).lines.find(y=>y.c===z.s.it);
    card(x[0],x[0]==='new'?{sh:z.s.sh,a:nm,b:num3,n:l?l.q:1}:{sh:z.s.sh,a:nm,b:x[1]});list();return}
   if(it){
-   if(mode==='count'){const p=scPl||(PLRE.test(it.sh)?it.sh:'');cntBeep(1);close();if(p)save(K_CPL,p);p?plQty(c,true):plPick(()=>plQty(c,true));return}
+   if(mode==='count'){const p=scPl||(PLRE.test(it.sh)?it.sh:'');cntBeep(1);openScan.home=false;close();if(p)save(K_CPL,p);p?plQty(c,true):plPick(()=>plQty(c,true));return}
    const h=dr(ty).lines.find(y=>y.c===c);if(!h)ivAdd(c,ty);cntBeep(1);card('new',{sh:it.sh,a:iName(it),b:h?tr('مضاف، عدّل الكمية في الفاتورة','Added, set the quantity in the invoice'):tr('الكمية تكتبها في الفاتورة','Set the quantity in the invoice'),n:h?h.q:1});list();return}
   if(same)return;cntBeep(0);card('bad',{a:tr('باركود مو معروف','Unknown barcode'),b:c.slice(0,40)})}
  /* القارئ الأول: وسط الصورة أغلب الوقت، ثم كاملة */
@@ -575,3 +574,12 @@ async function verApply(){if(!newVer||S.page==='form'||document.querySelector('.
 setTimeout(verCheck,4000);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{document.hidden?verApply():verCheck()});
 /* ما نعرف المستخدم رغم إن الرأس توقّع إنه مسجّل: نرجّع شاشة الدخول */
 if(!ME)document.documentElement.classList.remove('in');
+/* زر الرجوع في الجوال: يسكّر اللي مفتوح أو يرجع للرئيسية، صفحة صفحة. الممسوح يبقى محفوظ */
+(()=>{let at=(history.state&&history.state.d)||0,skip=0,tm;
+ const pop=()=>document.getElementById('userPop'),over=()=>document.querySelector('.modal,.insd')?1:pop()&&!pop().hidden?2:0,deep=()=>ME?(S.page!=='home'?1:0)+(over()?1:0):0;
+ function fix(){const d=deep();while(at<d)history.pushState({d:++at},'');if(at>d){skip++;const n=at-d;at=d;history.go(-n)}}
+ const soon=()=>{clearTimeout(tm);tm=setTimeout(fix,60)};
+ addEventListener('popstate',e=>{if(skip){skip--;return}at=(e.state&&e.state.d)||0;const o=over();
+  if(o===1)document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));else if(o===2){pop().hidden=true;document.getElementById('userBtn').setAttribute('aria-expanded',false)}else if(ME&&S.page!=='home'){go('home');sync()}
+  clearTimeout(tm);fix()});
+ new MutationObserver(soon).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});soon()})();
