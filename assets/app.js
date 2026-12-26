@@ -1,3 +1,4 @@
+const VER=24;
 /* ===== مستودع متين — المنطق المشترك لكل النماذج ===== */
 let L='ar';
 const T={
@@ -536,7 +537,6 @@ render();
 {const u=load(K_OK,0),c=load(K_DATA,null);if(USERS[u]&&TOKEN&&c){ME=u;applyData(c,true);start();sync()}}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* يحدّث نفسه إذا نزلت نسخة جديدة، بدون ما يقاطعك وأنت تمسح أو تكتب فاتورة */
-const VER=23;
 async function verCheck(){try{const n=+(/v(\d+)/.exec(await(await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text())||[])[1];if(!(n>VER)||S.page==='form'||document.querySelector('.modal,.insd')||sessionStorage.getItem('mtnw_up')==n)return;sessionStorage.setItem('mtnw_up',n);location.replace('./?v='+n)}catch(e){}}
 setTimeout(verCheck,1500);setInterval(verCheck,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 document.querySelectorAll('.ver').forEach(e=>e.textContent=tr('نسخة ','Version ')+VER);
